@@ -1,0 +1,400 @@
+[gd_scene load_steps=3 format=3 uid="uid://level_editor_panel_neon"]
+
+[ext_resource type="Script" path="res://scripts/LevelEditorPanel.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_drawer"]
+bg_color = Color(0.038, 0.032, 0.095, 0.97)
+border_color = Color(0.45, 0.98, 1, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+shadow_color = Color(0.22, 0.9, 1, 0.35)
+shadow_size = 8
+shadow_offset = Vector2(0, 0)
+content_margin_left = 6
+content_margin_top = 5
+content_margin_right = 6
+content_margin_bottom = 5
+
+[node name="LevelEditorPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+z_index = 220
+script = ExtResource("1")
+
+[node name="Drawer" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 0.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+z_index = 2
+theme_override_styles/panel = SubResource("StyleBox_drawer")
+
+[node name="Margin" type="MarginContainer" parent="Drawer"]
+layout_mode = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 2
+
+[node name="VBox" type="VBoxContainer" parent="Drawer/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="HeaderRow" type="HBoxContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Drawer/Margin/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.88, 0.98, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.2, 0.85, 1, 0.55)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 9
+text = "Map tools"
+
+[node name="BtnClose" type="Button" parent="Drawer/Margin/VBox/HeaderRow"]
+custom_minimum_size = Vector2(52, 14)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.65, 0.78, 1)
+theme_override_font_sizes/font_size = 9
+text = "Close ▼"
+
+[node name="MapToolsLabel" type="Label" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 9
+text = "Map setup & library"
+
+[node name="MapToolsRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+
+[node name="BtnMapSetup" type="Button" parent="Drawer/Margin/VBox/MapToolsRow"]
+custom_minimum_size = Vector2(88, 14)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 9
+tooltip_text = "Open 2D map editor. Close (✕) applies grid + waves to the battlefield."
+text = "Map setup ▲"
+
+[node name="BtnRandomPath" type="Button" parent="Drawer/Margin/VBox/MapToolsRow"]
+custom_minimum_size = Vector2(84, 14)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 9
+tooltip_text = "Battlefield: new route. In Map setup: random dimetric path; close Map setup to push to iso."
+text = "Random path"
+
+[node name="BtnMapsWorkshop" type="Button" parent="Drawer/Margin/VBox/MapToolsRow"]
+custom_minimum_size = Vector2(64, 14)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 9
+tooltip_text = "Save, load, rename, and reorder maps in your library."
+text = "Maps…"
+
+[node name="PlayToolsRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 2
+
+[node name="AutoL1Check" type="CheckBox" parent="Drawer/Margin/VBox/PlayToolsRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Auto L1 on locators (Play)"
+
+[node name="BtnPopulateL1" type="Button" parent="Drawer/Margin/VBox/PlayToolsRow"]
+custom_minimum_size = Vector2(84, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Place L1 now"
+
+[node name="ToolsHintLabel" type="Label" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.45, 0.65, 0.78, 1)
+text = "MMB pan · wheel zoom · Apply saves waves & level rules to the map"
+autowrap_mode = 2
+
+[node name="SectionPopupsRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 2
+
+[node name="BtnTowerPopup" type="Button" parent="Drawer/Margin/VBox/SectionPopupsRow"]
+custom_minimum_size = Vector2(76, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Towers..."
+
+[node name="BtnWavePopup" type="Button" parent="Drawer/Margin/VBox/SectionPopupsRow"]
+custom_minimum_size = Vector2(76, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Waves..."
+
+[node name="TowerLabel" type="Label" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 9
+text = "Towers (empty = all allowed)"
+
+[node name="TowerSection" type="VBoxContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 0
+
+[node name="TowerScroll" type="ScrollContainer" parent="Drawer/Margin/VBox/TowerSection"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+size_flags_vertical = 0
+horizontal_scroll_mode = 0
+
+[node name="TowerChecksVBox" type="VBoxContainer" parent="Drawer/Margin/VBox/TowerSection/TowerScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="LocatorLabel" type="Label" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.72, 1, 1)
+theme_override_font_sizes/font_size = 9
+text = "Pads & decor (Map setup = grid; else battlefield)"
+
+[node name="LocatorRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 2
+
+[node name="BtnEditOff" type="Button" parent="Drawer/Margin/VBox/LocatorRow"]
+custom_minimum_size = Vector2(52, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Edit off"
+
+[node name="BtnTowerLocators" type="Button" parent="Drawer/Margin/VBox/LocatorRow"]
+custom_minimum_size = Vector2(100, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Tower locators"
+
+[node name="BtnDecorLocators" type="Button" parent="Drawer/Margin/VBox/LocatorRow"]
+custom_minimum_size = Vector2(118, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Decor / scrap locators"
+
+[node name="DecorPieceRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 2
+
+[node name="LblDecorPiece" type="Label" parent="Drawer/Margin/VBox/DecorPieceRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 9
+text = "Decor tile"
+
+[node name="BtnDecorPiece" type="MenuButton" parent="Drawer/Margin/VBox/DecorPieceRow"]
+custom_minimum_size = Vector2(160, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Pick piece ▾"
+flat = false
+
+[node name="WaveHeader" type="Label" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.92, 1)
+theme_override_font_sizes/font_size = 9
+text = "Wave builder"
+
+[node name="GlobalWaveRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 2
+
+[node name="LblWaves" type="Label" parent="Drawer/Margin/VBox/GlobalWaveRow"]
+layout_mode = 2
+text = "Waves"
+
+[node name="WaveCountSpin" type="SpinBox" parent="Drawer/Margin/VBox/GlobalWaveRow"]
+custom_minimum_size = Vector2(52, 14)
+layout_mode = 2
+min_value = 1.0
+max_value = 64.0
+value = 8.0
+
+[node name="LblGap" type="Label" parent="Drawer/Margin/VBox/GlobalWaveRow"]
+layout_mode = 2
+text = "Between waves (s)"
+
+[node name="WaveGapSpin" type="SpinBox" parent="Drawer/Margin/VBox/GlobalWaveRow"]
+custom_minimum_size = Vector2(64, 14)
+layout_mode = 2
+min_value = 0.5
+max_value = 120.0
+step = 0.25
+value = 12.0
+
+[node name="WaveScroll" type="ScrollContainer" parent="Drawer/Margin/VBox"]
+custom_minimum_size = Vector2(0, 112)
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="WaveRowsVBox" type="VBoxContainer" parent="Drawer/Margin/VBox/WaveScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="CashRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 2
+
+[node name="LblCash" type="Label" parent="Drawer/Margin/VBox/CashRow"]
+layout_mode = 2
+text = "Starting cash"
+
+[node name="CashSpin" type="SpinBox" parent="Drawer/Margin/VBox/CashRow"]
+custom_minimum_size = Vector2(80, 14)
+layout_mode = 2
+min_value = 0.0
+max_value = 2000000.0
+step = 25.0
+value = 350.0
+
+[node name="CoreRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 2
+
+[node name="LblCore" type="Label" parent="Drawer/Margin/VBox/CoreRow"]
+layout_mode = 2
+text = "Veil Anchor strength (max HP)"
+
+[node name="CoreSpin" type="SpinBox" parent="Drawer/Margin/VBox/CoreRow"]
+custom_minimum_size = Vector2(72, 14)
+layout_mode = 2
+min_value = 1.0
+max_value = 99999.0
+value = 250.0
+
+[node name="BossRow" type="FlowContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 2
+
+[node name="BossCheck" type="CheckBox" parent="Drawer/Margin/VBox/BossRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Boss after last wave"
+
+[node name="BossOption" type="OptionButton" parent="Drawer/Margin/VBox/BossRow"]
+custom_minimum_size = Vector2(110, 14)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+
+[node name="ApplyRow" type="HBoxContainer" parent="Drawer/Margin/VBox"]
+layout_mode = 2
+alignment = 2
+
+[node name="BtnApply" type="Button" parent="Drawer/Margin/VBox/ApplyRow"]
+custom_minimum_size = Vector2(104, 14)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 1, 0.95, 1)
+theme_override_font_sizes/font_size = 9
+text = "Apply to map"
+
+[node name="TowerPopup" type="PopupPanel" parent="."]
+visible = false
+
+[node name="Margin" type="MarginContainer" parent="TowerPopup"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="TowerPopup/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="TowerPopup/Margin/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="TowerPopup/Margin/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "Tower permissions"
+
+[node name="BtnClose" type="Button" parent="TowerPopup/Margin/VBox/TopRow"]
+custom_minimum_size = Vector2(64, 18)
+layout_mode = 2
+text = "Close"
+
+[node name="Body" type="VBoxContainer" parent="TowerPopup/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="WavePopup" type="PopupPanel" parent="."]
+visible = false
+
+[node name="Margin" type="MarginContainer" parent="WavePopup"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="WavePopup/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="WavePopup/Margin/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="WavePopup/Margin/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "Wave builder"
+
+[node name="BtnClose" type="Button" parent="WavePopup/Margin/VBox/TopRow"]
+custom_minimum_size = Vector2(64, 18)
+layout_mode = 2
+text = "Close"
+
+[node name="Body" type="VBoxContainer" parent="WavePopup/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3

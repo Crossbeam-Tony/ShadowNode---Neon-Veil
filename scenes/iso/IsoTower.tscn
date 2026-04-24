@@ -1,0 +1,21 @@
+[gd_scene load_steps=5 format=3 uid="uid://iso_tower"]
+
+[ext_resource type="Script" path="res://scripts/iso/iso_tower.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/iso/gunner_tower_base_wireframe.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/iso/gunner_tower_turret_wireframe.gd" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/iso/IsoProjectile.tscn" id="4"]
+
+[node name="Tower" type="Node2D"]
+scale = Vector2(0.78, 0.78)
+y_sort_enabled = true
+script = ExtResource("1")
+projectile_scene = ExtResource("4")
+
+[node name="GunnerBaseWireframe" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="TurretPivot" type="Node2D" parent="."]
+position = Vector2(0, -11)
+
+[node name="GunnerTurretWireframe" type="Node2D" parent="TurretPivot"]
+script = ExtResource("3")

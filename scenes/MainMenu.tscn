@@ -1,0 +1,322 @@
+[gd_scene format=3 uid="uid://hpqe3duqjwco"]
+
+[ext_resource type="Script" uid="uid://c14nigs0ifeks" path="res://scripts/MainMenu.gd" id="1_mm"]
+
+[node name="MainMenu" type="Control" unique_id=2031371887]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_mm")
+
+[node name="Bg" type="ColorRect" parent="." unique_id=374062037]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.018, 0.015, 0.055, 1)
+
+[node name="Vignette" type="ColorRect" parent="." unique_id=404973091]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.35)
+
+[node name="Root" type="Control" parent="." unique_id=1602333993]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SplashLayer" type="Control" parent="Root" unique_id=1972887989]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SplashBg" type="ColorRect" parent="Root/SplashLayer" unique_id=831457135]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.03, 0.04, 0.12, 1)
+
+[node name="SplashCenter" type="CenterContainer" parent="Root/SplashLayer" unique_id=745268022]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SplashVBox" type="VBoxContainer" parent="Root/SplashLayer/SplashCenter" unique_id=1050788903]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Logo" type="Label" parent="Root/SplashLayer/SplashCenter/SplashVBox" unique_id=1411169570]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.98, 0.95, 1)
+theme_override_colors/font_shadow_color = Color(0, 0.4, 0.45, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 42
+text = "SHADOWNODE"
+horizontal_alignment = 1
+
+[node name="Tag" type="Label" parent="Root/SplashLayer/SplashCenter/SplashVBox" unique_id=1956312739]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.82, 0.95, 0.9)
+theme_override_font_sizes/font_size = 16
+text = "Neon Veil · tower defense"
+horizontal_alignment = 1
+
+[node name="MenuLayer" type="Control" parent="Root" unique_id=1374051016]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/MenuLayer" unique_id=1095339584]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="Root/MenuLayer/Margin" unique_id=861556817]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Root/MenuLayer/Margin/VBox" unique_id=199020448]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 28
+text = "ShadowNode"
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="Root/MenuLayer/Margin/VBox" unique_id=1614149918]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.76, 0.9, 0.88)
+theme_override_font_sizes/font_size = 12
+text = "—"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BtnCampaign" type="Button" parent="Root/MenuLayer/Margin/VBox" unique_id=892052625]
+custom_minimum_size = Vector2(280, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 16
+text = "Campaign"
+
+[node name="BtnFreePlay" type="Button" parent="Root/MenuLayer/Margin/VBox" unique_id=154344597]
+custom_minimum_size = Vector2(280, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 16
+text = "Free play"
+
+[node name="BtnEndless" type="Button" parent="Root/MenuLayer/Margin/VBox" unique_id=1277414080]
+custom_minimum_size = Vector2(280, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 16
+text = "Endless"
+
+[node name="BtnOptions" type="Button" parent="Root/MenuLayer/Margin/VBox" unique_id=405020354]
+custom_minimum_size = Vector2(280, 36)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 14
+text = "Options"
+
+[node name="BtnEditor" type="Button" parent="Root/MenuLayer/Margin/VBox" unique_id=753653761]
+custom_minimum_size = Vector2(280, 32)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 12
+text = "Map editor (advanced)"
+
+[node name="BtnQuit" type="Button" parent="Root/MenuLayer/Margin/VBox" unique_id=743668190]
+custom_minimum_size = Vector2(280, 32)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 12
+text = "Quit"
+
+[node name="SubFreePlay" type="PanelContainer" parent="Root" unique_id=554530899]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -160.0
+offset_right = 200.0
+offset_bottom = 160.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/SubFreePlay" unique_id=2005306938]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Root/SubFreePlay/Margin" unique_id=1361997599]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Lbl" type="Label" parent="Root/SubFreePlay/Margin/VBox" unique_id=1333505368]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Pick a map"
+
+[node name="MapList" type="ItemList" parent="Root/SubFreePlay/Margin/VBox" unique_id=1445513167]
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Row" type="HBoxContainer" parent="Root/SubFreePlay/Margin/VBox" unique_id=2052993850]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnBack" type="Button" parent="Root/SubFreePlay/Margin/VBox/Row" unique_id=690584623]
+layout_mode = 2
+text = "Back"
+
+[node name="BtnGo" type="Button" parent="Root/SubFreePlay/Margin/VBox/Row" unique_id=1104311615]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Play"
+
+[node name="SubEndless" type="PanelContainer" parent="Root" unique_id=1823895432]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -160.0
+offset_right = 200.0
+offset_bottom = 160.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/SubEndless" unique_id=643698128]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Root/SubEndless/Margin" unique_id=4075773]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Lbl" type="Label" parent="Root/SubEndless/Margin/VBox" unique_id=294190591]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Endless — pick map"
+
+[node name="MapList" type="ItemList" parent="Root/SubEndless/Margin/VBox" unique_id=218007216]
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Row" type="HBoxContainer" parent="Root/SubEndless/Margin/VBox" unique_id=351412423]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnBack" type="Button" parent="Root/SubEndless/Margin/VBox/Row" unique_id=192109579]
+layout_mode = 2
+text = "Back"
+
+[node name="BtnGo" type="Button" parent="Root/SubEndless/Margin/VBox/Row" unique_id=2052469079]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Play endless"
+
+[node name="SubOptions" type="PanelContainer" parent="Root" unique_id=805408537]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -100.0
+offset_right = 180.0
+offset_bottom = 100.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/SubOptions" unique_id=2026198198]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="Root/SubOptions/Margin" unique_id=998837627]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Lbl" type="Label" parent="Root/SubOptions/Margin/VBox" unique_id=1368462793]
+layout_mode = 2
+text = "Master volume"
+
+[node name="VolSlider" type="HSlider" parent="Root/SubOptions/Margin/VBox" unique_id=1255309581]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+max_value = 1.0
+step = 0.02
+value = 1.0
+
+[node name="BtnBackOpts" type="Button" parent="Root/SubOptions/Margin/VBox" unique_id=470789759]
+layout_mode = 2
+text = "Back"
+
+[connection signal="pressed" from="Root/MenuLayer/Margin/VBox/BtnCampaign" to="." method="_on_campaign_pressed"]
+[connection signal="pressed" from="Root/MenuLayer/Margin/VBox/BtnFreePlay" to="." method="_on_free_play_pressed"]
+[connection signal="pressed" from="Root/MenuLayer/Margin/VBox/BtnEndless" to="." method="_on_endless_pressed"]
+[connection signal="pressed" from="Root/MenuLayer/Margin/VBox/BtnOptions" to="." method="_on_options_pressed"]
+[connection signal="pressed" from="Root/MenuLayer/Margin/VBox/BtnEditor" to="." method="_on_editor_pressed"]
+[connection signal="pressed" from="Root/MenuLayer/Margin/VBox/BtnQuit" to="." method="_on_quit_pressed"]
+[connection signal="pressed" from="Root/SubFreePlay/Margin/VBox/Row/BtnBack" to="." method="_on_sub_back"]
+[connection signal="pressed" from="Root/SubFreePlay/Margin/VBox/Row/BtnGo" to="." method="_on_free_confirm"]
+[connection signal="pressed" from="Root/SubEndless/Margin/VBox/Row/BtnBack" to="." method="_on_sub_back"]
+[connection signal="pressed" from="Root/SubEndless/Margin/VBox/Row/BtnGo" to="." method="_on_endless_confirm"]
+[connection signal="pressed" from="Root/SubOptions/Margin/VBox/BtnBackOpts" to="." method="_on_sub_back"]

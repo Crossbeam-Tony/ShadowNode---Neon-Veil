@@ -1,0 +1,265 @@
+[gd_scene load_steps=5 format=3 uid="uid://tower_selection_neon_sheet"]
+
+[ext_resource type="Script" path="res://scripts/TowerSelectionPopup.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_left_neon"]
+bg_color = Color(0.038, 0.032, 0.095, 0.97)
+border_color = Color(1, 0.38, 0.82, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0.95, 0.15, 0.75, 0.45)
+shadow_size = 12
+shadow_offset = Vector2(0, 0)
+content_margin_left = 10
+content_margin_top = 8
+content_margin_right = 10
+content_margin_bottom = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_right_neon"]
+bg_color = Color(0.032, 0.035, 0.1, 0.97)
+border_color = Color(0.35, 0.98, 1, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0.2, 0.88, 1, 0.5)
+shadow_size = 12
+shadow_offset = Vector2(0, 0)
+content_margin_left = 10
+content_margin_top = 10
+content_margin_right = 10
+content_margin_bottom = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_icon_plate"]
+bg_color = Color(0.05, 0.08, 0.14, 0.92)
+border_color = Color(0.4, 0.85, 1, 0.65)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="TowerSelectionPopup" type="Control"]
+z_index = 200
+layout_mode = 3
+anchors_preset = 12
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -300.0
+offset_right = -8.0
+offset_bottom = 8.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 0
+script = ExtResource("1")
+
+[node name="MainHBox" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="LeftPanel" type="PanelContainer" parent="MainHBox"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBox_left_neon")
+
+[node name="LM" type="MarginContainer" parent="MainHBox/LeftPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
+
+[node name="LVBox" type="VBoxContainer" parent="MainHBox/LeftPanel/LM"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="IconPlate" type="PanelContainer" parent="MainHBox/LeftPanel/LM/LVBox"]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBox_icon_plate")
+
+[node name="IconLabel" type="Label" parent="MainHBox/LeftPanel/LM/LVBox/IconPlate"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 22
+text = "⌖"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DamageRow" type="VBoxContainer" parent="MainHBox/LeftPanel/LM/LVBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="DamageCaption" type="Label" parent="MainHBox/LeftPanel/LM/LVBox/DamageRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 10
+text = "Damage"
+
+[node name="DamageHBox" type="HBoxContainer" parent="MainHBox/LeftPanel/LM/LVBox/DamageRow"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DamageBar" type="ProgressBar" parent="MainHBox/LeftPanel/LM/LVBox/DamageRow/DamageHBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 10.0
+value = 2.5
+show_percentage = false
+
+[node name="DamageValue" type="Label" parent="MainHBox/LeftPanel/LM/LVBox/DamageRow/DamageHBox"]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 1, 0.92, 1)
+theme_override_font_sizes/font_size = 11
+text = "2–3"
+
+[node name="RangeRow" type="VBoxContainer" parent="MainHBox/LeftPanel/LM/LVBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="RangeCaption" type="Label" parent="MainHBox/LeftPanel/LM/LVBox/RangeRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.92, 1)
+theme_override_font_sizes/font_size = 10
+text = "Range (tiles)"
+
+[node name="RangeHBox" type="HBoxContainer" parent="MainHBox/LeftPanel/LM/LVBox/RangeRow"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RangeBar" type="ProgressBar" parent="MainHBox/LeftPanel/LM/LVBox/RangeRow/RangeHBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 6.0
+value = 4.0
+show_percentage = false
+
+[node name="RangeValue" type="Label" parent="MainHBox/LeftPanel/LM/LVBox/RangeRow/RangeHBox"]
+custom_minimum_size = Vector2(44, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.55, 0.85, 1)
+theme_override_font_sizes/font_size = 11
+text = "4.0"
+
+[node name="NameLine" type="Label" parent="MainHBox/LeftPanel/LM/LVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "L1 Basic Gunner"
+
+[node name="TargetLine" type="Label" parent="MainHBox/LeftPanel/LM/LVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 10
+text = "Targeting: First"
+
+[node name="FooterHint" type="Label" parent="MainHBox/LeftPanel/LM/LVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.55, 0.68, 1)
+theme_override_font_sizes/font_size = 9
+text = "MMB pan · wheel zoom · tap pad to build"
+autowrap_mode = 2
+
+[node name="RightPanel" type="PanelContainer" parent="MainHBox"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.35
+theme_override_styles/panel = SubResource("StyleBox_right_neon")
+
+[node name="RM" type="MarginContainer" parent="MainHBox/RightPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 2
+
+[node name="RVBox" type="VBoxContainer" parent="MainHBox/RightPanel/RM"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StackTower" type="GridContainer" parent="MainHBox/RightPanel/RM/RVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="BtnUpgrade" type="Button" parent="MainHBox/RightPanel/RM/RVBox/StackTower"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "Upgrade"
+
+[node name="BtnSell" type="Button" parent="MainHBox/RightPanel/RM/RVBox/StackTower"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "Sell"
+
+[node name="BtnTarget" type="Button" parent="MainHBox/RightPanel/RM/RVBox/StackTower"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "Target: First ▶"
+
+[node name="BtnCloseTower" type="Button" parent="MainHBox/RightPanel/RM/RVBox/StackTower"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.7, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+text = "Close"
+
+[node name="StackBuild" type="VBoxContainer" parent="MainHBox/RightPanel/RM/RVBox"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="BuildScroll" type="ScrollContainer" parent="MainHBox/RightPanel/RM/RVBox/StackBuild"]
+custom_minimum_size = Vector2(0, 210)
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BuildChoicesGrid" type="GridContainer" parent="MainHBox/RightPanel/RM/RVBox/StackBuild/BuildScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 4
+
+[node name="BtnCloseBuild" type="Button" parent="MainHBox/RightPanel/RM/RVBox/StackBuild"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.7, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+text = "Close"

@@ -1,0 +1,61 @@
+{
+  "version": "0.3",
+  "level_multiplier": {
+    "formula": "M(L) = 1.065 ^ (L - 1)",
+    "L_min": 1,
+    "L_max": 100,
+    "base": 1.065
+  },
+  "grunt_reference": {
+    "hp_formula": "round(120 * M(L))",
+    "reward_formula": "round(24 * M(L) ^ 0.88)"
+  },
+  "towers": [
+    {"id": "T1", "name": "Machine Gunner", "base_cost": 150, "base_dps": 9.0, "eff_dps": 9.0, "rpm_min": 400, "rpm_max": 700},
+    {"id": "T2", "name": "Rail Sniper", "base_cost": 220, "base_dps": 6.5, "eff_dps": 8.5, "rpm_min": 45, "rpm_max": 45},
+    {"id": "T3", "name": "Flak Battery", "base_cost": 280, "base_dps": 5.5, "eff_dps": 7.8, "rpm_min": 36, "rpm_max": 36},
+    {"id": "T4", "name": "Cryo Projector", "base_cost": 240, "base_dps": 4.0, "eff_dps": 7.0, "rpm_min": 120, "rpm_max": 120},
+    {"id": "T5", "name": "Tesla Coil", "base_cost": 320, "base_dps": 4.5, "eff_dps": 8.0, "rpm_min": 75, "rpm_max": 75},
+    {"id": "T6", "name": "Minigun Nest", "base_cost": 260, "base_dps": 10.5, "eff_dps": 10.5, "rpm_min": 800, "rpm_max": 800},
+    {"id": "T7", "name": "Mortar", "base_cost": 340, "base_dps": 3.8, "eff_dps": 8.5, "rpm_min": 18, "rpm_max": 18},
+    {"id": "T8", "name": "Focus Laser", "base_cost": 300, "base_dps": 7.0, "eff_dps": 9.5, "rpm_min": 0, "rpm_max": 0},
+    {"id": "T9", "name": "Relay Hub", "base_cost": 400, "base_dps": 0, "eff_dps": 0, "ally_rof_bonus": 0.15},
+    {"id": "T10", "name": "Piercing Rail", "base_cost": 360, "base_dps": 7.0, "eff_dps": 10.0, "rpm_min": 55, "rpm_max": 55}
+  ],
+  "enemies": [
+    {"id": "S1", "name": "Chrome Rat", "tier": "S", "first_wave": 1, "hp_mul": 0.375, "speed_mul": 1.45, "reward_mul": 0.333, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 0, "flying": false, "split_arm_count": 0},
+    {"id": "S2", "name": "Neon Scrapper", "tier": "S", "first_wave": 1, "hp_mul": 0.417, "speed_mul": 1.25, "reward_mul": 0.375, "balance_tag": 1.0, "archetype": "basic", "armor": 3, "flying": false, "split_arm_count": 0},
+    {"id": "S3", "name": "Wirehead Junkie", "tier": "S", "first_wave": 3, "hp_mul": 0.333, "speed_mul": 1.5, "reward_mul": 0.292, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 0, "flying": false, "split_arm_count": 0},
+    {"id": "S4", "name": "Micro-Sentinel Drone", "tier": "S", "first_wave": 4, "hp_mul": 0.292, "speed_mul": 1.3, "reward_mul": 0.417, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 2, "flying": true, "split_arm_count": 0},
+    {"id": "S5", "name": "Ghost Bug", "tier": "S", "first_wave": 5, "hp_mul": 0.25, "speed_mul": 1.35, "reward_mul": 0.5, "balance_tag": 1.0, "archetype": "phase_shift", "armor": 1, "flying": false, "split_arm_count": 0},
+    {"id": "M1", "name": "Helix Street Enforcer", "tier": "M", "first_wave": 5, "hp_mul": 0.917, "speed_mul": 1.0, "reward_mul": 0.75, "balance_tag": 1.0, "archetype": "basic", "armor": 8, "flying": false, "split_arm_count": 0},
+    {"id": "M2", "name": "Augmented Bouncer", "tier": "M", "first_wave": 5, "hp_mul": 1.083, "speed_mul": 0.9, "reward_mul": 0.792, "balance_tag": 1.0, "archetype": "basic", "armor": 12, "flying": false, "split_arm_count": 0},
+    {"id": "M3", "name": "Ripper Biker", "tier": "M", "first_wave": 6, "hp_mul": 0.792, "speed_mul": 1.2, "reward_mul": 0.833, "balance_tag": 1.0, "archetype": "basic", "armor": 5, "flying": false, "split_arm_count": 0},
+    {"id": "M4", "name": "Combat Rigger", "tier": "M", "first_wave": 7, "hp_mul": 0.708, "speed_mul": 1.05, "reward_mul": 0.917, "balance_tag": 1.0, "archetype": "resonance_pulse", "armor": 6, "flying": false, "split_arm_count": 0},
+    {"id": "M5", "name": "Hunter-Killer Drone", "tier": "M", "first_wave": 8, "hp_mul": 0.667, "speed_mul": 1.15, "reward_mul": 1.042, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 4, "flying": true, "split_arm_count": 0},
+    {"id": "L1", "name": "Power-Armor Trooper", "tier": "L", "first_wave": 12, "hp_mul": 2.333, "speed_mul": 0.75, "reward_mul": 1.875, "balance_tag": 1.0, "archetype": "dense_armor", "armor": 22, "flying": false, "split_arm_count": 0},
+    {"id": "L2", "name": "Street Samurai", "tier": "L", "first_wave": 13, "hp_mul": 2.0, "speed_mul": 0.85, "reward_mul": 2.083, "balance_tag": 1.0, "archetype": "shielded", "armor": 0, "flying": false, "split_arm_count": 0},
+    {"id": "L3", "name": "Assault Quad-Drone", "tier": "L", "first_wave": 14, "hp_mul": 2.167, "speed_mul": 0.8, "reward_mul": 2.0, "balance_tag": 1.0, "archetype": "basic", "armor": 20, "flying": false, "split_arm_count": 0},
+    {"id": "L4", "name": "Corporate Enforcer Van", "tier": "L", "first_wave": 15, "hp_mul": 2.667, "speed_mul": 0.7, "reward_mul": 2.292, "balance_tag": 1.0, "archetype": "overcharge_splitter", "armor": 24, "flying": false, "split_arm_count": 2},
+    {"id": "L5", "name": "Heavy Ripper", "tier": "L", "first_wave": 12, "hp_mul": 2.5, "speed_mul": 0.78, "reward_mul": 2.167, "balance_tag": 1.0, "archetype": "basic", "armor": 23, "flying": false, "split_arm_count": 0},
+    {"id": "XL1", "name": "Helix Siege Walker", "tier": "XL", "first_wave": 18, "hp_mul": 7.083, "speed_mul": 0.55, "reward_mul": 5.0, "balance_tag": 1.0, "archetype": "dense_armor", "armor": 38, "flying": false, "split_arm_count": 0},
+    {"id": "XL2", "name": "Reclamation Tank", "tier": "XL", "first_wave": 19, "hp_mul": 7.917, "speed_mul": 0.5, "reward_mul": 5.625, "balance_tag": 1.0, "archetype": "volatile_bomb", "armor": 44, "flying": false, "split_arm_count": 0},
+    {"id": "XL3", "name": "Overlord Drone", "tier": "XL", "first_wave": 20, "hp_mul": 6.0, "speed_mul": 0.65, "reward_mul": 5.833, "balance_tag": 1.0, "archetype": "titan", "armor": 32, "flying": true, "split_arm_count": 0},
+    {"id": "XL4", "name": "Cyber-Titan", "tier": "XL", "first_wave": 18, "hp_mul": 6.5, "speed_mul": 0.6, "reward_mul": 5.417, "balance_tag": 1.0, "archetype": "basic", "armor": 36, "flying": false, "split_arm_count": 0},
+    {"id": "XL5", "name": "Neon Colossus", "tier": "XL", "first_wave": 21, "hp_mul": 7.5, "speed_mul": 0.52, "reward_mul": 6.25, "balance_tag": 1.0, "archetype": "phase_shift", "armor": 42, "flying": false, "split_arm_count": 0},
+    {"id": "XS", "name": "Spawn Fragment", "tier": "S", "first_wave": 0, "hp_mul": 0.25, "speed_mul": 1.05, "reward_mul": 0.55, "balance_tag": 1.0, "archetype": "basic", "armor": 0, "flying": false, "split_arm_count": 0}
+  ],
+  "bosses": [
+    {"id": "B1", "spawn_level": 10, "boss_hp_mul": 18, "boss_reward_mul": 14},
+    {"id": "B2", "spawn_level": 20, "boss_hp_mul": 22, "boss_reward_mul": 16},
+    {"id": "B3", "spawn_level": 30, "boss_hp_mul": 26, "boss_reward_mul": 18},
+    {"id": "B4", "spawn_level": 40, "boss_hp_mul": 30, "boss_reward_mul": 20},
+    {"id": "B5", "spawn_level": 50, "boss_hp_mul": 34, "boss_reward_mul": 22},
+    {"id": "B6", "spawn_level": 60, "boss_hp_mul": 38, "boss_reward_mul": 24},
+    {"id": "B7", "spawn_level": 70, "boss_hp_mul": 42, "boss_reward_mul": 26},
+    {"id": "B8", "spawn_level": 80, "boss_hp_mul": 46, "boss_reward_mul": 28},
+    {"id": "B9", "spawn_level": 90, "boss_hp_mul": 50, "boss_reward_mul": 30},
+    {"id": "B10", "spawn_level": 100, "boss_hp_mul": 55, "boss_reward_mul": 35}
+  ],
+  "player_power_curve_note": "Enemy Sheet v1 (rebalanced): hp_mul = ref HP/120, speed_mul = ref speed/100, reward_mul = ref reward/24 at L1. Flat armor reduces damage per hit. IDs: S1–S5, M1–M5, L1–L5, XL1–XL5, XS (spawned adds)."
+}

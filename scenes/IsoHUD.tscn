@@ -1,0 +1,478 @@
+[gd_scene load_steps=4 format=3 uid="uid://iso_hud_layer"]
+
+[ext_resource type="Script" path="res://scripts/iso/iso_hud.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/LevelEditorPanel.tscn" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_player"]
+bg_color = Color(0.04, 0.035, 0.12, 0.96)
+border_color = Color(0.45, 0.98, 1.0, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+shadow_color = Color(0.2, 0.75, 1.0, 0.55)
+shadow_size = 16
+shadow_offset = Vector2(0, 3)
+content_margin_left = 12
+content_margin_top = 8
+content_margin_right = 12
+content_margin_bottom = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_popup_neon"]
+bg_color = Color(0.04, 0.035, 0.1, 0.97)
+border_color = Color(0.5, 0.98, 1.0, 1.0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+shadow_color = Color(0.25, 0.88, 1.0, 0.58)
+shadow_size = 12
+shadow_offset = Vector2(0, 0)
+content_margin_left = 5
+content_margin_top = 5
+content_margin_right = 5
+content_margin_bottom = 5
+
+[node name="IsoHUD" type="CanvasLayer"]
+layer = 1
+process_mode = 3
+script = ExtResource("1")
+
+[node name="PlayerHUD" type="Control" parent="."]
+z_index = 100
+layout_mode = 3
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 8.0
+offset_top = 5.0
+offset_right = -8.0
+offset_bottom = 92.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="PlayerHUD"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+theme_override_styles/panel = SubResource("StyleBox_player")
+
+[node name="VBox" type="VBoxContainer" parent="PlayerHUD/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="MainRow" type="HBoxContainer" parent="PlayerHUD/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="StatsRow" type="HBoxContainer" parent="PlayerHUD/Panel/VBox/MainRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="WaveLabel" type="Label" parent="PlayerHUD/Panel/VBox/MainRow/StatsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "WAVE —"
+
+[node name="MoneyLabel" type="Label" parent="PlayerHUD/Panel/VBox/MainRow/StatsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.42, 1)
+theme_override_font_sizes/font_size = 16
+text = "CASH $0"
+
+[node name="LivesLabel" type="Label" parent="PlayerHUD/Panel/VBox/MainRow/StatsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 1, 0.82, 1)
+theme_override_font_sizes/font_size = 16
+text = "ANCHOR 250 / 250"
+
+[node name="UnitsLabel" type="Label" parent="PlayerHUD/Panel/VBox/MainRow/StatsRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.72, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "UNITS: —"
+
+[node name="PlayRow" type="HBoxContainer" parent="PlayerHUD/Panel/VBox/MainRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PlayButton" type="Button" parent="PlayerHUD/Panel/VBox/MainRow/PlayRow"]
+custom_minimum_size = Vector2(64, 30)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "Play"
+
+[node name="PauseButton" type="Button" parent="PlayerHUD/Panel/VBox/MainRow/PlayRow"]
+custom_minimum_size = Vector2(72, 30)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "Pause"
+
+[node name="StartWaveButton" type="Button" parent="PlayerHUD/Panel/VBox/MainRow/PlayRow"]
+custom_minimum_size = Vector2(104, 30)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 13
+disabled = true
+text = "Start Wave"
+
+[node name="ResetButton" type="Button" parent="PlayerHUD/Panel/VBox/MainRow/PlayRow"]
+custom_minimum_size = Vector2(64, 30)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "Reset"
+
+[node name="MapToolsButton" type="Button" parent="PlayerHUD/Panel/VBox/MainRow/PlayRow"]
+custom_minimum_size = Vector2(76, 28)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 1, 0.88, 1)
+theme_override_font_sizes/font_size = 10
+tooltip_text = "Map setup, waves, library, paths, and pad tools."
+text = "Tools ▲"
+
+[node name="OutcomeLabel" type="Label" parent="PlayerHUD/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.55, 0.65, 1)
+text = ""
+horizontal_alignment = 1
+
+[node name="MapWorkshopPopup" type="PopupPanel" parent="."]
+title = "Maps"
+exclusive = true
+unresizable = false
+theme_override_styles/panel = SubResource("StyleBox_popup_neon")
+
+[node name="Margin" type="MarginContainer" parent="MapWorkshopPopup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="VBox" type="VBoxContainer" parent="MapWorkshopPopup/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="TitleRow" type="HBoxContainer" parent="MapWorkshopPopup/Margin/VBox"]
+layout_mode = 2
+
+[node name="WorkshopTitle" type="Label" parent="MapWorkshopPopup/Margin/VBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.9, 0.95, 1, 1)
+text = "Map library"
+
+[node name="CloseWorkshopButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/TitleRow"]
+custom_minimum_size = Vector2(56, 22)
+layout_mode = 2
+text = "Close"
+
+[node name="HSplit" type="HSplitContainer" parent="MapWorkshopPopup/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+custom_minimum_size = Vector2(520, 220)
+split_offset = 188
+
+[node name="WorkshopMapList" type="ItemList" parent="MapWorkshopPopup/Margin/VBox/HSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+custom_minimum_size = Vector2(168, 0)
+icon_mode = 1
+fixed_icon_size = Vector2(36, 36)
+allow_reselect = true
+same_column_width = true
+
+[node name="RightCol" type="VBoxContainer" parent="MapWorkshopPopup/Margin/VBox/HSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="WorkshopThumb" type="TextureRect" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol"]
+custom_minimum_size = Vector2(112, 112)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WorkshopSlotLabel" type="Label" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.78, 0.88, 1, 1)
+text = "—"
+autowrap_mode = 2
+
+[node name="WorkshopMapNameEdit" type="LineEdit" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+placeholder_text = "Map name…"
+
+[node name="NavLoadRow" type="HBoxContainer" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WorkshopPrevButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/NavLoadRow"]
+custom_minimum_size = Vector2(32, 22)
+layout_mode = 2
+text = "◀"
+
+[node name="WorkshopNextButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/NavLoadRow"]
+custom_minimum_size = Vector2(32, 22)
+layout_mode = 2
+text = "▶"
+
+[node name="WorkshopLoadButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/NavLoadRow"]
+custom_minimum_size = Vector2(56, 22)
+layout_mode = 2
+text = "Load"
+
+[node name="SaveRow" type="HBoxContainer" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WorkshopSaveButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/SaveRow"]
+custom_minimum_size = Vector2(52, 22)
+layout_mode = 2
+text = "Save"
+
+[node name="WorkshopSaveNewButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/SaveRow"]
+custom_minimum_size = Vector2(72, 22)
+layout_mode = 2
+text = "Save as new"
+
+[node name="MetaRow" type="HBoxContainer" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WorkshopRenameButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/MetaRow"]
+custom_minimum_size = Vector2(56, 22)
+layout_mode = 2
+text = "Rename"
+
+[node name="WorkshopDeleteButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/MetaRow"]
+custom_minimum_size = Vector2(44, 22)
+layout_mode = 2
+text = "Delete"
+
+[node name="WorkshopMoveUpButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/MetaRow"]
+custom_minimum_size = Vector2(28, 22)
+layout_mode = 2
+text = "↑"
+
+[node name="WorkshopMoveDownButton" type="Button" parent="MapWorkshopPopup/Margin/VBox/HSplit/RightCol/MetaRow"]
+custom_minimum_size = Vector2(28, 22)
+layout_mode = 2
+text = "↓"
+
+[node name="LevelBriefing" type="Control" parent="."]
+visible = false
+z_index = 220
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="BriefDim" type="ColorRect" parent="LevelBriefing"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="BriefCenter" type="CenterContainer" parent="LevelBriefing"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BriefVBox" type="VBoxContainer" parent="LevelBriefing/BriefCenter"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BriefTitle" type="Label" parent="LevelBriefing/BriefCenter/BriefVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.98, 0.95, 1)
+theme_override_font_sizes/font_size = 26
+text = "Mission start"
+horizontal_alignment = 1
+
+[node name="BriefSub" type="Label" parent="LevelBriefing/BriefCenter/BriefVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.9, 1, 0.92)
+theme_override_font_sizes/font_size = 15
+text = "Defend the Veil Anchor. Place towers on pads, then start waves."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="RunOutcome" type="Control" parent="."]
+visible = false
+z_index = 230
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="OutcomeDim" type="ColorRect" parent="RunOutcome"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.01, 0.06, 0.88)
+
+[node name="OutcomeCenter" type="CenterContainer" parent="RunOutcome"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="OutcomePanel" type="PanelContainer" parent="RunOutcome/OutcomeCenter"]
+custom_minimum_size = Vector2(340, 220)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_player")
+
+[node name="OutcomeVBox" type="VBoxContainer" parent="RunOutcome/OutcomeCenter/OutcomePanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OutcomeHead" type="Label" parent="RunOutcome/OutcomeCenter/OutcomePanel/OutcomeVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.95, 0.98, 1, 1)
+text = "GRID SECURE"
+horizontal_alignment = 1
+
+[node name="OutcomeBody" type="Label" parent="RunOutcome/OutcomeCenter/OutcomePanel/OutcomeVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.78, 0.88, 1, 0.95)
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="OutcomeRow" type="HBoxContainer" parent="RunOutcome/OutcomeCenter/OutcomePanel/OutcomeVBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 8
+
+[node name="BtnOutcomeCampaign" type="Button" parent="RunOutcome/OutcomeCenter/OutcomePanel/OutcomeVBox/OutcomeRow"]
+visible = false
+layout_mode = 2
+text = "Next mission"
+
+[node name="BtnOutcomeMenu" type="Button" parent="RunOutcome/OutcomeCenter/OutcomePanel/OutcomeVBox/OutcomeRow"]
+layout_mode = 2
+text = "Main menu"
+
+[node name="BtnOutcomeRetry" type="Button" parent="RunOutcome/OutcomeCenter/OutcomePanel/OutcomeVBox/OutcomeRow"]
+layout_mode = 2
+text = "Retry"
+
+[node name="PauseOverlay" type="Control" parent="."]
+visible = false
+z_index = 240
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="PauseDim" type="ColorRect" parent="PauseOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="PauseCenter" type="CenterContainer" parent="PauseOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PausePanel" type="PanelContainer" parent="PauseOverlay/PauseCenter"]
+custom_minimum_size = Vector2(300, 240)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_popup_neon")
+
+[node name="PauseVBox" type="VBoxContainer" parent="PauseOverlay/PauseCenter/PausePanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PauseTitle" type="Label" parent="PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.9, 0.98, 1, 1)
+text = "Paused"
+horizontal_alignment = 1
+
+[node name="BtnPauseResume" type="Button" parent="PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+layout_mode = 2
+text = "Resume"
+
+[node name="PauseVolLabel" type="Label" parent="PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.78, 0.88, 1, 0.95)
+text = "Master volume"
+
+[node name="PauseVol" type="HSlider" parent="PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+max_value = 1.0
+step = 0.02
+value = 1.0
+
+[node name="BtnPauseMenu" type="Button" parent="PauseOverlay/PauseCenter/PausePanel/PauseVBox"]
+layout_mode = 2
+text = "Main menu"
+
+[node name="LevelEditorPanel" parent="." instance=ExtResource("2")]

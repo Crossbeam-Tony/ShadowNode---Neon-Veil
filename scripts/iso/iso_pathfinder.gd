@@ -25,6 +25,8 @@ func configure(p_cols: int, p_rows: int, walkable_path: Array[Vector2i]) -> void
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
 	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	## AStarGrid2D must be initialized before set_point_solid() calls.
+	astar.update()
 	_refresh_solid()
 
 
@@ -38,7 +40,6 @@ func _refresh_solid() -> void:
 			var blocked: bool = blocked_path_cells.has(id)
 			## Solid if off-path OR a tower blocks this path tile.
 			astar.set_point_solid(id, (not on_path) or blocked)
-	astar.update()
 
 
 ## Call after placing/removing a tower on a path cell (should be rare if placement is valid).

@@ -4,7 +4,7 @@ extends CanvasLayer
 
 signal edit_mode_changed(mode: String)
 
-@export var path_grid_path: NodePath = ^"../../PathGrid"
+@export var path_grid_path: NodePath = ^"../../MapEditRoot/PathGrid"
 ## Scene with [IsoLevel] (e.g. [code]Main.tscn[/code]). Map JSON is written to [member pending_iso_map_file] first.
 @export var iso_play_scene: String = "res://scenes/Main.tscn"
 ## Must match [constant IsoLevel.PENDING_ISO_MAP_FILE] on the iso side.
@@ -22,6 +22,22 @@ signal edit_mode_changed(mode: String)
 ## On [code]Main[/code]: write map JSON and call [method IsoLevel.rebuild_from_menu_map_dictionary] instead of changing scene.
 @export var apply_iso_to_battlefield_in_place: bool = false
 const LIB_PATH := "user://map_library.json"
+## Remember which library map the Map editor was using (so we do not always re-open slot 0 after restart).
+const EDITOR_LAST_SLOT_PATH: String = "user://map_editor_last_slot.json"
+
+
+## Resolves the dimetric [PathGrid] from [member path_grid_path] with [member scene_root_path] fallbacks (fixes hidden dock / bad export in some scenes).
+func _get_path_grid() -> Node:
+	if not path_grid_path.is_empty():
+		var n0: Node = get_node_or_null(path_grid_path)
+		if n0 != null and is_instance_valid(n0):
+			return n0
+	var root: Node = get_node_or_null(scene_root_path)
+	if root:
+		var g0: Node = root.get_node_or_null("MapEditRoot/PathGrid")
+		if g0 != null and is_instance_valid(g0):
+			return g0
+	return get_node_or_null("../../MapEditRoot/PathGrid")
 
 @onready var button_generate: Button = $"Panel/VBox/GenerateButton"
 @onready var panel: PanelContainer = $"Panel"
@@ -134,7 +150,7 @@ func _apply_finish_line_from_path_grid(grid: Node) -> void:
 
 ## Called by the in-game level editor after applying [member PathGrid.map_level_data].
 func sync_finish_line_from_path_grid() -> void:
-	_apply_finish_line_from_path_grid(get_node_or_null(path_grid_path))
+	_apply_finish_line_from_path_grid(_get_path_grid())
 
 
 ## After [PathGrid] loads library JSON, refresh the visible iso battlefield (otherwise only the hidden grid updates).
@@ -163,6 +179,17 @@ func _sync_iso_battlefield_from_loaded_grid(grid: Node) -> void:
 func _hudn() -> Node:
 	## [member hud_relative_path] is authored relative to this StartMenu (e.g. [code]../../IsoHUD[/code] on Main), not relative to [member scene_root_path].
 	return get_node_or_null(hud_relative_path)
+
+
+func _sync_level_editor_panel_from_loaded_grid() -> void:
+	var hud: Node = _hudn()
+	if hud == null:
+		return
+	var lep: Variant = hud.get("level_editor_panel")
+	if lep != null and lep is Node:
+		var panel: Node = lep as Node
+		if panel.has_method("_sync_from_path_grid"):
+			panel.call("_sync_from_path_grid")
 
 
 func _placec() -> Node:
@@ -229,7 +256,7 @@ func _ready() -> void:
 			panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if get_viewport():
 		get_viewport().size_changed.connect(_fit_menu_to_viewport)
-	var pg_connect: Node = get_node_or_null(path_grid_path)
+	var pg_connect: Node = _get_path_grid()
 	if pg_connect and pg_connect.has_signal("random_path_generation_completed"):
 		pg_connect.random_path_generation_completed.connect(_on_path_grid_random_generation_completed)
 	call_deferred("_deferred_menu_ready")
@@ -344,7 +371,7 @@ func _rebuild_wave_rows(count: int) -> void:
 		row.add_child(type_opt)
 		row.add_child(cnt)
 		row.add_child(iv)
-		var c_sig := func():
+		var c_sig := func(_value: float):
 			_apply_waves_to_path_grid()
 		cnt.value_changed.connect(c_sig)
 		iv.value_changed.connect(c_sig)
@@ -358,8 +385,11 @@ func _rebuild_wave_rows(count: int) -> void:
 		wave_rows_vbox.add_child(row)
 
 func _sync_wave_ui_from_path_grid() -> void:
-	var grid: Node = get_node_or_null(path_grid_path)
-	if grid == null or wave_gap_spin == null or wave_count_spin == null or wave_rows_vbox == null or starting_cash_spin == null:
+	var grid: Node = _get_path_grid()
+	if grid == null:
+		push_warning("StartMenu._sync_wave_ui_from_path_grid: PathGrid missing (path_grid_path = %s)." % str(path_grid_path))
+		return
+	if wave_gap_spin == null or wave_count_spin == null or wave_rows_vbox == null or starting_cash_spin == null:
 		return
 	_wave_sync_silent = true
 	starting_cash_spin.value = float(grid.map_starting_cash)
@@ -393,7 +423,6 @@ func _sync_wave_ui_from_path_grid() -> void:
 			var eid: String = str(types_ui[0]) if types_ui.size() > 0 else str(LevelData.wave_get(w, "enemy_id", LevelData.DEFAULT_ENEMY_ID))
 			_select_wave_option_for_enemy_id(type_opt, eid)
 	_wave_sync_silent = false
-	_apply_waves_to_path_grid()
 
 ## Arrows update SpinBox.value; typed text may not until blur. While LineEdit is focused, read text; else trust .value (fixes stale text vs arrows).
 func _spin_effective_value(sb: SpinBox) -> float:
@@ -414,7 +443,7 @@ func _spin_effective_value(sb: SpinBox) -> float:
 func _apply_waves_to_path_grid() -> void:
 	if _wave_sync_silent:
 		return
-	var grid: Node = get_node_or_null(path_grid_path)
+	var grid: Node = _get_path_grid()
 	if grid == null or wave_gap_spin == null or wave_rows_vbox == null:
 		return
 	if not grid.has_method("set_wave_config_from_editor"):
@@ -469,7 +498,7 @@ func _apply_waves_to_path_grid() -> void:
 		}
 		if row_idx < merge_extras.size() and merge_extras[row_idx] is Dictionary:
 			var ow_ex: Dictionary = merge_extras[row_idx] as Dictionary
-			for k in ["boss_id", "balance_level"]:
+			for k in ["boss_id", "balance_level", "movement", "trait_ids"]:
 				if ow_ex.has(k):
 					entry[k] = ow_ex[k]
 		## Multi-type rows only exist on the saved grid — copy through if the player has not overridden this row’s enemy dropdown.
@@ -485,6 +514,14 @@ func _apply_waves_to_path_grid() -> void:
 		row_idx += 1
 	## Never replace PathGrid waves with an empty list (e.g. wave rows not built yet → saves looked "broken").
 	if waves.is_empty():
+		## UI produced no valid wave rows (e.g. layout broke OptionButton in slot 1). If the grid still has data, do not nuke it.
+		if not old_waves.is_empty():
+			return
+		if grid.has_method("ensure_wave_config"):
+			grid.call("ensure_wave_config")
+		var il_def: Node = _iso_level_node()
+		if il_def and il_def.has_method("refresh_wave_count_from_path_grid"):
+			il_def.call("refresh_wave_count_from_path_grid")
 		return
 	grid.set_wave_config_from_editor(_spin_effective_value(wave_gap_spin), waves, spawn_ivals)
 	## Keep [IsoLevel.starting_cash] in sync with [PathGrid.map_starting_cash] (same issue as Level editor Apply).
@@ -499,9 +536,11 @@ func _flush_editor_into_path_grid() -> void:
 	if get_viewport():
 		get_viewport().gui_release_focus()
 	await get_tree().process_frame
-	if wave_rows_vbox != null and wave_rows_vbox.get_child_count() == 0:
-		_sync_wave_ui_from_path_grid()
-	_apply_waves_to_path_grid()
+	## Level editor wave builder (enemy rows, burst, etc.) → grid first; then sync this dock from [PathGrid] so row count matches and [method _apply_waves_to_path_grid] does not strip [code]enemy_entries[/code].
+	var hud: Node = _hudn()
+	if hud and hud.has_method("apply_level_editor_waves_to_path_grid"):
+		hud.call("apply_level_editor_waves_to_path_grid")
+	_sync_wave_ui_from_path_grid()
 	_wave_sync_silent = was_silent
 
 func _sync_economy_from_map() -> void:
@@ -515,7 +554,7 @@ func _load_map_at_index(idx: int, preserve_wave_config: bool = false, reset_star
 	if not (_maps[idx] is Dictionary):
 		push_warning("StartMenu._load_map_at_index: library entry is not a Dictionary.")
 		return
-	var grid := get_node_or_null(path_grid_path)
+	var grid := _get_path_grid()
 	if grid == null:
 		push_warning("StartMenu._load_map_at_index: PathGrid missing (path_grid_path = %s)." % str(path_grid_path))
 		return
@@ -561,10 +600,18 @@ func _load_map_at_index(idx: int, preserve_wave_config: bool = false, reset_star
 	_set_edit_mode("none")
 	_sync_name_edit_with_current()
 	_set_start_wave_ui(false)
+	_sync_level_editor_panel_from_loaded_grid()
+	_save_editor_last_slot_index(idx)
 
 func _deferred_menu_ready() -> void:
+	## [GameSession] applies the boot map in [code]MainController._ready[/code] (after this node's [code]_ready[/code]). A deferred call here used to [b]always[/b] [method _load_map_at_index] with index [code]0[/code], clobbering Free Play / Campaign's [member GameSession.boot_library_index] — wrong waves for play and saves looked "ignored". Map editor (no boot) also always opened slot 0, so "save map 2, close, reopen" reloaded map 0 and [code]wave_config[/code] looked unsaved; [member _save_editor_last_slot_index] fixes that.
 	if _maps.size() > 0 and _current_map_index < 0:
-		_load_map_at_index(0)
+		var pick: int = 0
+		if GameSession.should_apply_boot():
+			pick = clampi(GameSession.boot_library_index, 0, _maps.size() - 1)
+		else:
+			pick = _load_editor_last_slot_index(_maps.size() - 1)
+		_load_map_at_index(pick)
 	_sync_wave_ui_from_path_grid()
 	_update_save_current_enabled()
 	## Economy: PlayerEconomy._ready deferred sync_from_grid + load/generate/play — avoid double here.
@@ -572,7 +619,7 @@ func _deferred_menu_ready() -> void:
 func _on_path_grid_random_generation_completed(success: bool) -> void:
 	if not success:
 		return
-	var grid: Node = get_node_or_null(path_grid_path)
+	var grid: Node = _get_path_grid()
 	if grid == null:
 		return
 	_sync_iso_battlefield_from_loaded_grid(grid)
@@ -580,7 +627,7 @@ func _on_path_grid_random_generation_completed(success: bool) -> void:
 
 
 func _on_generate_pressed() -> void:
-	var grid := get_node_or_null(path_grid_path)
+	var grid := _get_path_grid()
 	if grid and grid.has_method("generate_random_path"):
 		grid.generate_random_path()
 	# Generated map is a new working map until user chooses to overwrite/save one.
@@ -592,6 +639,34 @@ func _on_generate_pressed() -> void:
 		econ_gen.reset_for_map_starting_grant()
 	_sync_economy_from_map()
 	call_deferred("_sync_wave_ui_from_path_grid")
+
+func _load_editor_last_slot_index(max_idx: int) -> int:
+	if not FileAccess.file_exists(EDITOR_LAST_SLOT_PATH):
+		return 0
+	var rf: FileAccess = FileAccess.open(EDITOR_LAST_SLOT_PATH, FileAccess.READ)
+	if rf == null:
+		return 0
+	var txt: String = rf.get_as_text()
+	rf = null
+	if txt.strip_edges().is_empty():
+		return 0
+	var parsed: Variant = JSON.parse_string(txt)
+	if parsed is Dictionary:
+		var n: int = int((parsed as Dictionary).get("last_library_index", 0))
+		return clampi(n, 0, maxi(0, max_idx))
+	return 0
+
+
+func _save_editor_last_slot_index(idx: int) -> void:
+	if idx < 0:
+		return
+	var w: String = JSON.stringify({"last_library_index": idx})
+	var wf: FileAccess = FileAccess.open(EDITOR_LAST_SLOT_PATH, FileAccess.WRITE)
+	if wf == null:
+		return
+	wf.store_string(w)
+	wf = null
+
 
 func _resolve_save_target_index() -> int:
 	if _maps.is_empty():
@@ -645,16 +720,82 @@ func _merge_iso_map_state_into_path_grid_for_save() -> void:
 	if sr == null:
 		return
 	var il: Node = sr.get_node_or_null("IsoLevel")
-	var grid: Node = get_node_or_null(path_grid_path)
+	var grid: Node = _get_path_grid()
 	if il == null or grid == null:
 		return
 	if not grid.has_method("get_map_data") or not grid.has_method("load_map_data"):
 		return
 	if not il.has_method("merge_walkway_geometry_into_menu_map_dictionary"):
 		return
-	var d: Dictionary = grid.get_map_data()
+	## Snapshot before merge: [method IsoLevel.merge_walkway_geometry_into_menu_map_dictionary] overwrites [code]decor_*[/code], [code]background_assets[/code], and would leave [code]d[/code] with iso-only data while the dimetric grid still had the real decor / level JSON / economy / [code]wave_config[/code]. The following [code]load_map_data[/code] then replaced [PathGrid] with that and looked like "only path + pads save".
+	var pre: Dictionary = grid.get_map_data().duplicate(true)
+	var d: Dictionary = pre.duplicate(true)
 	il.call("merge_walkway_geometry_into_menu_map_dictionary", d)
+	## Keep path, [code]cols[/code]/[code]rows[/code], [code]start_cell[/code], [code]end_cell[/code], [code]tower_locators[/code] from [code]d[/code] (iso). Restore everything else from the dimetric snapshot.
+	d["decor_entries"] = (pre.get("decor_entries", []) as Array).duplicate(true) if pre.get("decor_entries", []) is Array else pre.get("decor_entries", [])
+	d["decor_cells"] = (pre.get("decor_cells", []) as Array).duplicate(true) if pre.get("decor_cells", []) is Array else pre.get("decor_cells", [])
+	var bg0: Variant = pre.get("background_assets", [])
+	if bg0 is Array:
+		d["background_assets"] = (bg0 as Array).duplicate(true)
+	else:
+		d["background_assets"] = []
+	d["starting_cash"] = int(pre.get("starting_cash", 350))
+	d["worm_kill_reward"] = int(pre.get("worm_kill_reward", 25))
+	var ld0: Variant = pre.get("level_data", null)
+	if ld0 is Dictionary:
+		d["level_data"] = (ld0 as Dictionary).duplicate(true)
+	else:
+		d["level_data"] = {}
+	var wc0: Variant = pre.get("wave_config", null)
+	if wc0 is Dictionary:
+		d["wave_config"] = (wc0 as Dictionary).duplicate(true)
 	grid.load_map_data(d, true)
+
+
+## Wave dock → [PathGrid], iso walkway → grid, then [method PathGrid.get_map_data] (used by [method _on_save_as_new_pressed] / [method _on_save_as_current_pressed] and [method _commit_live_pathgrid_into_resolved_library_slot]).
+func _serialize_path_grid_for_library() -> Dictionary:
+	## Save path must never round-trip through this dock's simplified rows because that can
+	## overwrite richer wave entries (enemy_entries / traits) with stale UI state.
+	## Pull pending edits from LevelEditorPanel directly into PathGrid and serialize grid as source of truth.
+	var hud: Node = _hudn()
+	if hud and hud.has_method("apply_level_editor_waves_to_path_grid"):
+		hud.call("apply_level_editor_waves_to_path_grid")
+	_merge_iso_map_state_into_path_grid_for_save()
+	var g: Node = _get_path_grid()
+	if g == null or not g.has_method("get_map_data"):
+		return {}
+	return (g.get_map_data() as Dictionary).duplicate(true)
+
+
+## Writes live PathGrid (including [code]wave_config[/code]) into the resolved [member _maps] slot. Invoked at the start of [method _save_library] so Rename / Move / workshop writes do not re-serialize stale [code]data[/code].
+func _commit_live_pathgrid_into_resolved_library_slot() -> void:
+	if _maps.is_empty():
+		return
+	var pg0: Node = _get_path_grid()
+	if pg0 == null or not pg0.has_method("get_map_data"):
+		push_warning("StartMenu: commit skipped — PathGrid missing.")
+		return
+	var data: Dictionary = _serialize_path_grid_for_library()
+	var idx: int = _current_map_index
+	if idx < 0 or idx >= _maps.size():
+		idx = _resolve_save_target_index()
+	if idx < 0 or idx >= _maps.size():
+		if GameSession.should_apply_boot():
+			idx = clampi(GameSession.boot_library_index, 0, _maps.size() - 1)
+		else:
+			idx = _load_editor_last_slot_index(_maps.size() - 1)
+		push_warning("StartMenu: no map slot selected; snapshotting PathGrid (waves/path) to library index %d. Pick a map in the list to target a specific slot." % idx)
+	if idx < 0 or idx >= _maps.size():
+		return
+	if not (_maps[idx] is Dictionary):
+		return
+	var entry: Dictionary = _maps[idx] as Dictionary
+	entry["data"] = data
+	_embed_thumbnail_on_item(entry, data)
+	_maps[idx] = entry
+	if _current_map_index != idx:
+		_current_map_index = idx
+		_refresh_library_ui()
 
 
 func _embed_thumbnail_on_item(item: Dictionary, data: Dictionary) -> void:
@@ -700,49 +841,42 @@ func texture_from_library_thumbnail_entry(entry: Variant) -> Texture2D:
 
 func _on_save_as_new_pressed() -> void:
 	await _flush_editor_into_path_grid()
-	_merge_iso_map_state_into_path_grid_for_save()
-	var grid := get_node_or_null(path_grid_path)
-	if grid == null or not grid.has_method("get_map_data"):
+	if _get_path_grid() == null:
 		return
-	var data: Dictionary = grid.get_map_data()
+	var data: Dictionary = _serialize_path_grid_for_library()
 	var pc0: Variant = data.get("path_cells", [])
 	if not pc0 is Array or (pc0 as Array).size() < 2:
 		push_warning("StartMenu: save as new skipped — map needs a path (2+ cells).")
 		return
-	var nm: String = _next_unique_map_name()
-	var item := {
-		"name": nm,
+	var nm0: String = _next_unique_map_name()
+	var item0 := {
+		"name": nm0,
 		"data": data.duplicate(true)
 	}
-	_embed_thumbnail_on_item(item, data)
-	_maps.append(item)
+	_embed_thumbnail_on_item(item0, data)
+	_maps.append(item0)
 	_current_map_index = _maps.size() - 1
 	_save_library()
+	_save_editor_last_slot_index(_current_map_index)
 	_refresh_library_ui()
 	_update_save_current_enabled()
 
 func _on_save_as_current_pressed() -> void:
 	await _flush_editor_into_path_grid()
-	_merge_iso_map_state_into_path_grid_for_save()
-	var grid := get_node_or_null(path_grid_path)
-	if grid == null or not grid.has_method("get_map_data"):
+	if _get_path_grid() == null:
 		return
 	var target_idx: int = _resolve_save_target_index()
 	if target_idx < 0:
 		push_warning("StartMenu: save current skipped — pick a library map (or use Save as new).")
 		return
-	var data: Dictionary = grid.get_map_data()
+	var data: Dictionary = _serialize_path_grid_for_library()
 	var pc1: Variant = data.get("path_cells", [])
 	if not pc1 is Array or (pc1 as Array).size() < 2:
 		push_warning("StartMenu: save current skipped — map needs a path (2+ cells).")
 		return
-	var existing: Dictionary = _maps[target_idx]
-	## Deep copy so the serialized library owns a full snapshot (path, locators, decor, waves, economy).
-	existing["data"] = data.duplicate(true)
-	_embed_thumbnail_on_item(existing, data)
-	_maps[target_idx] = existing
 	_current_map_index = target_idx
 	_save_library()
+	_save_editor_last_slot_index(_current_map_index)
 	_refresh_library_ui()
 	_update_save_current_enabled()
 
@@ -824,7 +958,7 @@ func restore_wave_dock_to_menu() -> void:
 
 func _on_iso_play_pressed() -> void:
 	await _flush_editor_into_path_grid()
-	var grid := get_node_or_null(path_grid_path)
+	var grid := _get_path_grid()
 	if grid == null or not grid.has_method("get_map_data"):
 		push_warning("StartMenu: PathGrid missing; cannot launch isometric play.")
 		return
@@ -958,7 +1092,8 @@ func _on_delete_pressed() -> void:
 		_current_map_index = -1
 	elif _current_map_index > idx:
 		_current_map_index -= 1
-	_save_library()
+	## Do not [method _commit_live_pathgrid_into_resolved_library_slot] here — [member _current_map_index] can be [code]-1[/code] and would clobber an unrelated slot.
+	_save_library(false)
 	if not _maps.is_empty() and _current_map_index < 0:
 		_current_map_index = clampi(idx, 0, _maps.size() - 1)
 	elif _maps.is_empty():
@@ -973,8 +1108,8 @@ func _on_move_up_pressed() -> void:
 	var t = _maps[idx - 1]
 	_maps[idx - 1] = _maps[idx]
 	_maps[idx] = t
-	_save_library()
 	_current_map_index = idx - 1
+	_save_library()
 	_refresh_library_ui()
 	_sync_name_edit_with_current()
 
@@ -985,8 +1120,8 @@ func _on_move_down_pressed() -> void:
 	var t = _maps[idx + 1]
 	_maps[idx + 1] = _maps[idx]
 	_maps[idx] = t
-	_save_library()
 	_current_map_index = idx + 1
+	_save_library()
 	_refresh_library_ui()
 	_sync_name_edit_with_current()
 
@@ -996,7 +1131,7 @@ func get_map_edit_mode() -> String:
 
 func _set_edit_mode(mode: String) -> void:
 	_edit_mode = mode
-	var grid := get_node_or_null(path_grid_path)
+	var grid := _get_path_grid()
 	if grid and grid.has_method("set_edit_mode"):
 		grid.set_edit_mode(mode)
 	_sync_iso_map_edit_modes_from_menu(mode)
@@ -1165,24 +1300,26 @@ func hud_flush_waves_to_path_grid() -> void:
 	await _flush_editor_into_path_grid()
 
 
-## Walkway + pads from [IsoLevel] into [PathGrid], then optionally snapshot the current library slot so disk/memory match what you see.
+## Walkway + pads from [IsoLevel] into [PathGrid], then copy live grid into the resolved [member _maps] slot (same as the first step of [method _save_library]).
 func hud_sync_current_slot_from_path_grid() -> void:
-	var grid := get_node_or_null(path_grid_path)
-	if grid == null or not grid.has_method("get_map_data"):
-		return
-	_merge_iso_map_state_into_path_grid_for_save()
-	var idx: int = _current_map_index
-	if idx < 0 or idx >= _maps.size():
-		return
-	var entry: Dictionary = _maps[idx]
-	entry["data"] = grid.get_map_data().duplicate(true)
-	_maps[idx] = entry
+	_commit_live_pathgrid_into_resolved_library_slot()
 
 
-## One call before iso **Play**: wave UI → grid, iso geometry → grid, library slot ← grid (when a slot exists).
+## One call before iso **Play**: align [IsoLevel] to the live dimetric path, then wave UI → grid, library slot ↔ grid.
 func hud_prepare_for_iso_play() -> void:
+	## Flush wave / economy UI into [PathGrid] **before** iso ingest so [method IsoLevel.rebuild_from_menu_map_dictionary] snapshots real [code]wave_config[/code] (ingest used to re-apply stale waves and looked like spawns / saves ignored edits).
 	await _flush_editor_into_path_grid()
-	hud_sync_current_slot_from_path_grid()
+	var grid_pre: Node = _get_path_grid()
+	if grid_pre and grid_pre.has_method("ensure_wave_config_for_runtime"):
+		grid_pre.call("ensure_wave_config_for_runtime")
+	## Without this, [code]Play[/code] can leave the walkway/curve on stale [member IsoLevel._path_cells] while [PathGrid] (and the wave dock) were updated in the map editor—spawns have no path or vanish. Same sync [method _load_map_at_index] runs after a library load.
+	if apply_iso_to_battlefield_in_place:
+		var grid0: Node = _get_path_grid()
+		if grid0 and grid0.has_method("get_map_data"):
+			_sync_iso_battlefield_from_loaded_grid(grid0)
+	## Persist so a cold **restart** still loads the same [code]wave_config[/code]. [method _save_library] runs [method _commit_live_pathgrid_into_resolved_library_slot] so disk matches the dock.
+	if not _maps.is_empty():
+		_save_library()
 
 
 func hud_can_save_current_map() -> bool:
@@ -1248,15 +1385,28 @@ func _load_library() -> void:
 	## Same resolution as [MapBootHelper.load_library_maps]: [code]user://map_library.json[/code] if present and non-empty, else bundled [code]res://data/map_library.json[/code]. A missing user file (e.g. new project name → new [code]user://[/code] folder) must not leave the editor with zero maps.
 	_maps = MapBootHelper.load_library_maps()
 
-func _save_library() -> void:
+func _save_library(commit_live_pathgrid: bool = true) -> void:
 	if _maps.is_empty():
 		push_warning("StartMenu: refused to save empty map library (would write [] and wipe user://map_library.json).")
 		return
-	var f := FileAccess.open(LIB_PATH, FileAccess.WRITE)
-	if f == null:
-		push_error("StartMenu: could not write map library at %s" % LIB_PATH)
+	if commit_live_pathgrid:
+		_commit_live_pathgrid_into_resolved_library_slot()
+	var json_text: String = JSON.stringify(_maps)
+	if json_text.is_empty():
+		push_error("StartMenu: JSON.stringify(_maps) returned empty — save aborted.")
 		return
-	f.store_string(JSON.stringify(_maps))
+	var f: FileAccess = FileAccess.open(LIB_PATH, FileAccess.WRITE)
+	if f == null:
+		var oe: int = FileAccess.get_open_error()
+		push_error("StartMenu: could not open %s for write (Error %d). See Project → Open User Data Folder." % [LIB_PATH, oe])
+		return
+	f.store_string(json_text)
+	if f.get_error() != OK:
+		push_error("StartMenu: write to map library failed after store_string (Error %d)." % f.get_error())
+	f = null
+	## [code]user://map_library.json[/code] is under [method OS.get_user_data_dir] (not the bundled [code]res://data/map_library.json[/code]).
+	var _lib_abs: String = OS.get_user_data_dir().path_join("map_library.json")
+	print("StartMenu: map library written (%s, %d map(s))." % [_lib_abs, _maps.size()])
 
 func _build_map_thumbnail(data: Dictionary) -> Texture2D:
 	var cols: int = int(data.get("cols", 0))

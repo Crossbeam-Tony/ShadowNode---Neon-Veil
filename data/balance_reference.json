@@ -23,7 +23,7 @@
     {"id": "T10", "name": "Piercing Rail", "base_cost": 360, "base_dps": 7.0, "eff_dps": 10.0, "rpm_min": 55, "rpm_max": 55}
   ],
   "enemies": [
-    {"id": "S1", "name": "Chrome Rat", "tier": "S", "first_wave": 1, "hp_mul": 0.375, "speed_mul": 1.45, "reward_mul": 0.333, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 0, "flying": false, "split_arm_count": 0},
+    {"id": "S1", "name": "Chrome Rat", "tier": "S", "first_wave": 1, "hp_mul": 0.375, "speed_mul": 0.3625, "reward_mul": 0.333, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 0, "flying": false, "split_arm_count": 0},
     {"id": "S2", "name": "Neon Scrapper", "tier": "S", "first_wave": 1, "hp_mul": 0.417, "speed_mul": 1.25, "reward_mul": 0.375, "balance_tag": 1.0, "archetype": "basic", "armor": 3, "flying": false, "split_arm_count": 0},
     {"id": "S3", "name": "Wirehead Junkie", "tier": "S", "first_wave": 3, "hp_mul": 0.333, "speed_mul": 1.5, "reward_mul": 0.292, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 0, "flying": false, "split_arm_count": 0},
     {"id": "S4", "name": "Micro-Sentinel Drone", "tier": "S", "first_wave": 4, "hp_mul": 0.292, "speed_mul": 1.3, "reward_mul": 0.417, "balance_tag": 1.0, "archetype": "thin_fast", "armor": 2, "flying": true, "split_arm_count": 0},

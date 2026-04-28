@@ -103,6 +103,13 @@ static func normalized_wave_dict(wave: Dictionary) -> Dictionary:
 	return out
 
 
+## When [code]true[/code], [IsoLevel] spawns [IsoParadeMover] flocks (wave key [code]movement: "parade"[/code]) instead of [PathFollow2D] followers.
+static func wave_uses_parade_movement(wave: Dictionary) -> bool:
+	if wave.is_empty():
+		return false
+	return str(wave_get(wave, "movement", "path")).strip_edges().to_lower() == "parade"
+
+
 static func enemy_entries_from_wave(wave: Dictionary) -> Array:
 	var out: Array = []
 	var raw: Variant = wave_get(wave, "enemy_entries", null)
@@ -114,10 +121,14 @@ static func enemy_entries_from_wave(wave: Dictionary) -> Array:
 			var eid: String = str(wave_get(src, "enemy_id", "")).strip_edges()
 			if eid.is_empty():
 				continue
+			var bc: int = maxi(1, int(wave_get(src, "burst_count", 1)))
+			bc = clampi(bc, 1, 500)
 			out.append({
 				"enemy_id": eid,
 				"editor_speed_mul": maxf(0.05, float(wave_get(src, "editor_speed_mul", 1.0))),
 				"editor_hp_mul": maxf(0.05, float(wave_get(src, "editor_hp_mul", 1.0))),
+				"burst": bool(wave_get(src, "burst", false)),
+				"burst_count": bc,
 			})
 	return out
 

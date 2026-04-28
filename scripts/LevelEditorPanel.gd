@@ -317,6 +317,8 @@ func _ready() -> void:
 	_build_background_ui()
 	_ensure_iso_level_bg_selection_signal()
 	_mount_sections_into_popups()
+	_wave_popups_solid_and_opaque()
+	call_deferred("_deferred_wrap_wave_scroll_panel")
 	_apply_compact_styles()
 	if get_viewport() != null and not get_viewport().size_changed.is_connected(_on_viewport_size_changed):
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
@@ -964,15 +966,44 @@ func _new_enemy_entry_row(slot_idx_1: int, src: Dictionary = {}) -> HBoxContaine
 	sp_hp.value = float(LevelData.wave_get(src, "editor_hp_mul", 1.0))
 	sp_hp.custom_minimum_size.x = _scaled_w(44.0)
 	_style_tight_spin(sp_hp)
+	var burst_cb := CheckBox.new()
+	burst_cb.text = "BURST"
+	burst_cb.button_pressed = bool(LevelData.wave_get(src, "burst", false))
+	burst_cb.custom_minimum_size.x = _scaled_w(56.0)
+	burst_cb.tooltip_text = "When on, this slot spawns the number in the spinbox with 0.125–0.75s random delays between spawns. The wave Gap (s) still applies after the full burst, before the next slot."
+	burst_cb.add_theme_font_size_override("font_size", _ui_font_size)
+	var sp_burst_n := SpinBox.new()
+	sp_burst_n.prefix = ""
+	sp_burst_n.min_value = 1.0
+	sp_burst_n.max_value = 500.0
+	sp_burst_n.value = float(maxi(1, int(LevelData.wave_get(src, "burst_count", 3))))
+	sp_burst_n.custom_minimum_size.x = _scaled_w(40.0)
+	sp_burst_n.update_on_text_changed = true
+	sp_burst_n.tooltip_text = "How many enemies in this BURST. Ignored when BURST is off."
+	_style_tight_spin(sp_burst_n)
 	var eid: String = str(LevelData.wave_get(src, "enemy_id", LevelData.DEFAULT_ENEMY_ID))
 	_select_enemy_option_for_id(enemy_opt, eid)
 	hb.add_child(slot)
 	hb.add_child(enemy_opt)
 	hb.add_child(sp_spd)
 	hb.add_child(sp_hp)
+	hb.add_child(burst_cb)
+	hb.add_child(sp_burst_n)
 	hb.set_meta("enemy_opt", enemy_opt)
 	hb.set_meta("spd", sp_spd)
 	hb.set_meta("hp", sp_hp)
+	hb.set_meta("burst", burst_cb)
+	hb.set_meta("burst_n", sp_burst_n)
+	if sp_burst_n:
+		sp_burst_n.editable = burst_cb.button_pressed
+	burst_cb.toggled.connect(func(on: bool):
+		if sp_burst_n:
+			sp_burst_n.editable = on
+		_apply_to_path_grid()
+	)
+	sp_burst_n.value_changed.connect(func(_v: float):
+		_apply_to_path_grid()
+	)
 	return hb
 
 
@@ -989,13 +1020,20 @@ func _collect_enemy_entries_from_wave_row(row: MarginContainer) -> Array:
 		var eopt: OptionButton = erh.get_meta("enemy_opt") as OptionButton
 		var espd: SpinBox = erh.get_meta("spd") as SpinBox
 		var ehp: SpinBox = erh.get_meta("hp") as SpinBox
+		var bcb: CheckBox = erh.get_meta("burst", null) as CheckBox
+		var sbn: SpinBox = erh.get_meta("burst_n", null) as SpinBox
 		var eid: String = LevelData.DEFAULT_ENEMY_ID
 		if eopt != null and eopt.item_count > 0:
 			eid = _enemy_id_from_label(eopt.get_item_text(eopt.selected))
+		var burst_on: bool = bcb != null and bcb.button_pressed
+		var bcnt: int = maxi(1, int(sbn.value)) if sbn else 1
+		bcnt = clampi(bcnt, 1, 500)
 		entries.append({
 			"enemy_id": eid,
 			"editor_speed_mul": maxf(0.05, float(espd.value if espd else 1.0)),
 			"editor_hp_mul": maxf(0.05, float(ehp.value if ehp else 1.0)),
+			"burst": burst_on,
+			"burst_count": bcnt,
 		})
 	return entries
 
@@ -1215,6 +1253,8 @@ func _sync_from_path_grid() -> void:
 					"enemy_id": eid0,
 					"editor_speed_mul": wave_spd,
 					"editor_hp_mul": wave_hp,
+					"burst": false,
+					"burst_count": 1,
 				})
 		_rebuild_enemy_rows_in_wave(row, int((row.get_meta("cnt") as SpinBox).value), entries)
 	var ld: Variant = pg.get("map_level_data")
@@ -1302,13 +1342,26 @@ func _wave_dict_from_row(row: MarginContainer) -> Dictionary:
 			var eid: String = LevelData.DEFAULT_ENEMY_ID
 			if eopt != null and eopt.item_count > 0:
 				eid = _enemy_id_from_label(eopt.get_item_text(eopt.selected))
+			var bcb3: CheckBox = erh.get_meta("burst", null) as CheckBox
+			var sbn3: SpinBox = erh.get_meta("burst_n", null) as SpinBox
+			var bon3: bool = bcb3 != null and bcb3.button_pressed
+			var bnv3: int = maxi(1, int(sbn3.value)) if sbn3 else 1
+			bnv3 = clampi(bnv3, 1, 500)
 			entries.append({
 				"enemy_id": eid,
 				"editor_speed_mul": maxf(0.05, float(espd.value if espd else 1.0)),
 				"editor_hp_mul": maxf(0.05, float(ehp.value if ehp else 1.0)),
+				"burst": bon3,
+				"burst_count": bnv3,
 			})
 	if entries.is_empty():
-		entries.append({"enemy_id": LevelData.DEFAULT_ENEMY_ID, "editor_speed_mul": 1.0, "editor_hp_mul": 1.0})
+		entries.append({
+			"enemy_id": LevelData.DEFAULT_ENEMY_ID,
+			"editor_speed_mul": 1.0,
+			"editor_hp_mul": 1.0,
+			"burst": false,
+			"burst_count": 1,
+		})
 	var enemy_types: Array = []
 	for e in entries:
 		if e is Dictionary:
@@ -1328,6 +1381,61 @@ func _wave_dict_from_row(row: MarginContainer) -> Dictionary:
 		if not traits.is_empty():
 			out["traits"] = traits
 	return out
+
+
+## Before save / play, push wave UI from this panel to [PathGrid] (so [b]Save[/b] is not limited to the StartMenu dock). No-op if wave rows are not built yet.
+func flush_waves_to_path_grid() -> void:
+	if _path_grid() == null:
+		return
+	if _wave_row_nodes().is_empty():
+		return
+	_apply_to_path_grid()
+
+
+func _wave_popups_solid_and_opaque() -> void:
+	if _wave_popup:
+		if _wave_popup is Window:
+			(_wave_popup as Window).transparent = false
+		var sb: StyleBoxFlat = StyleBoxFlat.new()
+		sb.bg_color = Color(0.1, 0.12, 0.2, 1.0)
+		sb.set_corner_radius_all(6)
+		sb.set_content_margin_all(8)
+		_wave_popup.add_theme_stylebox_override("panel", sb)
+	if _tower_popup:
+		if _tower_popup is Window:
+			(_tower_popup as Window).transparent = false
+		var st: StyleBoxFlat = StyleBoxFlat.new()
+		st.bg_color = Color(0.1, 0.12, 0.2, 1.0)
+		st.set_corner_radius_all(6)
+		st.set_content_margin_all(8)
+		_tower_popup.add_theme_stylebox_override("panel", st)
+
+
+## Dark backing behind the in-drawer wave [ScrollContainer] (same panel as the wave popup).
+func _deferred_wrap_wave_scroll_panel() -> void:
+	if not is_instance_valid(_wave_scroll) or not is_instance_valid(_wave_rows_vbox):
+		return
+	if _wave_scroll.get_meta("opaque_wrapped", false):
+		return
+	var parent: Control = _wave_scroll.get_parent() as Control
+	if parent == null:
+		return
+	var idx: int = _wave_scroll.get_index()
+	var wrap: Panel = Panel.new()
+	var sb2: StyleBoxFlat = StyleBoxFlat.new()
+	sb2.bg_color = Color(0.08, 0.1, 0.16, 1.0)
+	sb2.set_content_margin_all(0)
+	wrap.add_theme_stylebox_override("panel", sb2)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.size_flags_vertical = _wave_scroll.size_flags_vertical
+	wrap.size_flags_horizontal = _wave_scroll.size_flags_horizontal
+	wrap.custom_minimum_size = _wave_scroll.custom_minimum_size
+	parent.remove_child(_wave_scroll)
+	parent.add_child(wrap)
+	parent.move_child(wrap, idx)
+	wrap.add_child(_wave_scroll)
+	_wave_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, 0, 0)
+	_wave_scroll.set_meta("opaque_wrapped", true)
 
 
 func _apply_to_path_grid() -> void:
@@ -1726,6 +1834,14 @@ func _retune_wave_row_layouts() -> void:
 			if ehp != null:
 				ehp.custom_minimum_size.x = _scaled_w(44.0)
 				_style_tight_spin(ehp)
+			var bret: CheckBox = erh.get_meta("burst", null) as CheckBox
+			var bnret: SpinBox = erh.get_meta("burst_n", null) as SpinBox
+			if bret != null:
+				bret.custom_minimum_size.x = _scaled_w(56.0)
+				bret.add_theme_font_size_override("font_size", _ui_font_size)
+			if bnret != null:
+				bnret.custom_minimum_size.x = _scaled_w(40.0)
+				_style_tight_spin(bnret)
 
 
 func _mount_sections_into_popups() -> void:
@@ -1739,13 +1855,17 @@ func _mount_sections_into_popups() -> void:
 		tower_parent.remove_child(_tower_section())
 		_tower_popup_body.add_child(_tower_label)
 		_tower_popup_body.add_child(_tower_section())
+	## Global row is a [b]FlowContainer[/b] (not [b]HBoxContainer[/b]) — a bad cast made [method _global_wave_row] return null, so the “Waves” + “Between waves” spins never got reparented into the popup.
+	var gwr: Node = _global_wave_row()
 	var wave_parent: Node = _wave_header.get_parent()
-	if wave_parent != null:
+	if wave_parent == null or gwr == null or not is_instance_valid(_wave_scroll):
+		push_warning("LevelEditorPanel: mount wave popup skipped (missing global wave row or scroll).")
+	else:
 		wave_parent.remove_child(_wave_header)
-		wave_parent.remove_child(_global_wave_row())
+		wave_parent.remove_child(gwr)
 		wave_parent.remove_child(_wave_scroll)
 		_wave_popup_body.add_child(_wave_header)
-		_wave_popup_body.add_child(_global_wave_row())
+		_wave_popup_body.add_child(gwr)
 		_wave_popup_body.add_child(_wave_scroll)
 	_sections_mounted_to_popups = true
 
@@ -1754,8 +1874,10 @@ func _tower_section() -> VBoxContainer:
 	return _tower_checks_vbox.get_parent().get_parent() as VBoxContainer
 
 
-func _global_wave_row() -> HBoxContainer:
-	return _wave_count_spin.get_parent() as HBoxContainer
+func _global_wave_row() -> Node:
+	if _wave_count_spin:
+		return _wave_count_spin.get_parent()
+	return null
 
 
 func _open_tower_popup() -> void:

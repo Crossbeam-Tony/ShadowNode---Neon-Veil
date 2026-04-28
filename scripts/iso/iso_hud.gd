@@ -394,8 +394,10 @@ func _on_workshop_map_list_selected(index: int) -> void:
 	if _map_browser_refreshing:
 		return
 	var sm: Node = _start_menu()
-	if sm and sm.has_method("library_select_index"):
-		sm.call("library_select_index", index)
+	## Must load the selected map into [PathGrid] (not just change [member _current_map_index]).
+	## Single-click only did [code]library_select_index[/code] before — the dimetric + wave data stayed on the old map, so [b]Save current[/b] wrote the wrong snapshot into the highlighted slot and looked like "waves never save" or random overwrites.
+	if sm and sm.has_method("library_select_and_load"):
+		sm.call("library_select_and_load", index)
 	_sync_workshop_save_button_state()
 
 
@@ -625,12 +627,13 @@ func _on_play_pressed() -> void:
 	get_tree().paused = false
 	if button_pause:
 		button_pause.text = "Pause"
+	var lvl: Node = _iso_level()
+	## Clear combat state and wave index first, then flush wave UI → [PathGrid] and persist library (stale [PlayerEconomy] was a bug when refresh ran after [method reset_level] in older order).
+	if lvl and lvl.has_method("reset_level"):
+		lvl.call("reset_level")
 	var sm: Node = _start_menu()
 	if sm and sm.has_method("hud_prepare_for_iso_play"):
 		await sm.hud_prepare_for_iso_play()
-	var lvl: Node = _iso_level()
-	if lvl and lvl.has_method("reset_level"):
-		lvl.call("reset_level")
 	if lvl and lvl.has_method("play_run"):
 		lvl.call("play_run")
 	_set_wave_text_idle()
@@ -814,13 +817,13 @@ func _on_map_workshop_popup_hide() -> void:
 func _on_workshop_prev_pressed() -> void:
 	var sm: Node = _start_menu()
 	if sm and sm.has_method("library_navigate"):
-		sm.call("library_navigate", -1, false)
+		sm.call("library_navigate", -1, true)
 
 
 func _on_workshop_next_pressed() -> void:
 	var sm: Node = _start_menu()
 	if sm and sm.has_method("library_navigate"):
-		sm.call("library_navigate", 1, false)
+		sm.call("library_navigate", 1, true)
 
 
 func _on_workshop_load_pressed() -> void:
@@ -906,6 +909,12 @@ func _on_level_editor_panel_closed() -> void:
 	if button_map_tools:
 		button_map_tools.text = "Tools ▲"
 	_apply_gameplay_menu_visibility()
+
+
+## Pushes un-applied wave edits from [LevelEditorPanel] into [PathGrid] before save / play (see [method StartMenu._flush_editor_into_path_grid]).
+func apply_level_editor_waves_to_path_grid() -> void:
+	if level_editor_panel and level_editor_panel.has_method("flush_waves_to_path_grid"):
+		level_editor_panel.call("flush_waves_to_path_grid")
 
 
 ## Entry points for [LevelEditorPanel] (avoids duplicating randomize / map-setup logic).

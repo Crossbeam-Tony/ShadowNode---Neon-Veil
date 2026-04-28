@@ -7,8 +7,9 @@ signal died
 const HIT_FX := preload("res://scenes/effects/WormHitSpark.tscn")
 const DEATH_FX := preload("res://scenes/effects/WormDeathExplosion.tscn")
 const WORM_TRAIL_SHADER: Shader = preload("res://shaders/worm_trail.gdshader")
-const ISO_FOLLOW_SCENE: PackedScene = preload("res://scenes/iso/IsoEnemy.tscn")
+const ISO_FOLLOW_SCENE_PATH := "res://scenes/iso/IsoEnemy.tscn"
 const WAVE_HP_COMPOUND: float = 0.03
+const CHROME_RAT_SCALE_MUL: float = 0.64
 
 @export var speed: float = 64.0
 @export var base_max_health: int = 120
@@ -16,8 +17,8 @@ const WAVE_HP_COMPOUND: float = 0.03
 ## Per-wave path speed multiplier [code](1 + this) ^ wave_index[/code]; keep small so late waves stay readable.
 @export var wave_speed_compound_per_wave: float = 0.006
 @export var body_width: float = 14.0
-@export var max_body_length: float = 220.0
-@export var min_body_length: float = 4.0
+@export var max_body_length: float = 0.0
+@export var min_body_length: float = 0.0
 @export var min_point_spacing: float = 2.2
 @export_range(0.85, 1.5, 0.02) var head_visual_scale: float = 1.08
 @export_range(0.0, 40.0, 0.5) var head_sprite_back_offset: float = 11.0
@@ -89,6 +90,22 @@ var _arch_cached: String = "basic"
 var _is_boss_cached: bool = false
 var _trait_ids: Array[String] = []
 var _enemy_id_cached: String = "S1"
+var _iso_follow_scene_cache: PackedScene = null
+## S1 (Chrome Rat): preferred lateral bias (px) from path center; [method _apply_s1_gang_lateral_offset_on_path] adds smooth wander on top.
+var _s1_lateral_path_offset_px: float = 0.0
+## Smoothed world-space lateral (px) — lerped each physics frame toward a time-based target.
+var _s1_lateral_wander_smoothed: float = 0.0
+## Per-rat phases and time offset so motion doesn’t look phase-locked.
+var _s1_natural_t0: float = 0.0
+var _s1_natural_ph1: float = 0.0
+var _s1_natural_ph2: float = 0.0
+var _s1_natural_ph3: float = 0.0
+## Slight per-rat speed on the wobble frequencies (breaks “metronome” swarms).
+var _s1_natural_freq_mul: float = 1.0
+## When non-null, parent is [IsoParadeMover] (steering) instead of [PathFollow2D].
+var _parade_mover: Node2D = null
+## Max |offset| in world pixels — must stay **inside** the painted road/curb (20% of tile was ~±26px; too wide for the lane art).
+const _S1_GANG_LATERAL_MAX_PX: float = 5.0
 
 @onready var body_line: Line2D = get_node_or_null("BodyLine") as Line2D
 @onready var body_glow: Line2D = get_node_or_null("BodyGlow") as Line2D
@@ -97,12 +114,18 @@ var _enemy_id_cached: String = "S1"
 
 
 func _ready() -> void:
+	## Keep only a tiny visibility safety floor; preserve authored small enemy sizes.
+	if absf(scale.x) < 0.08 or absf(scale.y) < 0.08:
+		scale = Vector2(0.12, 0.12)
 	_balance_path_speed = speed
 	_wave_speed_mul_cached = 1.0
 	max_health = maxi(1, base_max_health)
 	health = max_health
 	_body_length_visual = max_body_length
 	add_to_group("enemies")
+	var par0: Node = get_parent()
+	if par0 != null and par0.has_method("is_parade_mover") and bool(par0.call("is_parade_mover")):
+		_parade_mover = par0 as Node2D
 	collision_layer = 2
 	collision_mask = 0
 	monitoring = false
@@ -145,6 +168,9 @@ func configure_from_balance(stage_level: int, enemy_id: String, wave_index_0: in
 		_is_boss_cached = false
 		health = max_health if _pa.shield_hp <= 0 else maxi(1, max_health - _pa.shield_hp)
 		_balance_path_speed = speed
+		if enemy_id == "S1":
+			## Chrome Rat: 25% of prior ~1.45× balance (matches [code]balance_reference[/code] when table loads).
+			_balance_path_speed *= 0.3625
 		_apply_wave_editor_multipliers(wave_editor)
 		_apply_trait_modifiers()
 		_body_length_visual = max_body_length
@@ -152,6 +178,10 @@ func configure_from_balance(stage_level: int, enemy_id: String, wave_index_0: in
 		_setup_head_sprite()
 		_refresh_silhouette_style()
 		_apply_flying_visual_nudge()
+		apply_no_path_tail()
+		if enemy_id == "S1":
+			_balance_path_speed *= randf_range(0.93, 1.07)
+		_init_chrome_gang_lateral_for_enemy_id(enemy_id)
 		return
 	stage_level = clampi(stage_level, 1, 100)
 	if bid != "":
@@ -185,6 +215,7 @@ func configure_from_balance(stage_level: int, enemy_id: String, wave_index_0: in
 			body_glow_outer.width = body_width * 1.42
 	if enemy_id == "S1":
 		# Chrome Rat silhouette: extra-thin/short body so it reads as a tiny street runner.
+		scale *= CHROME_RAT_SCALE_MUL
 		body_width *= 0.88
 		max_body_length *= 0.72
 		min_body_length = maxf(2.5, min_body_length * 0.8)
@@ -206,6 +237,33 @@ func configure_from_balance(stage_level: int, enemy_id: String, wave_index_0: in
 	_setup_head_sprite()
 	_refresh_silhouette_style()
 	_apply_flying_visual_nudge()
+	apply_no_path_tail()
+	if enemy_id == "S1":
+		_balance_path_speed *= randf_range(0.93, 1.07)
+	_init_chrome_gang_lateral_for_enemy_id(enemy_id)
+
+
+func _init_chrome_gang_lateral_for_enemy_id(enemy_id: String) -> void:
+	if enemy_id == "S1":
+		## Bias: smaller than full lane so the rest can go to [member _s1_lateral_wander_smoothed] weave.
+		_s1_lateral_path_offset_px = randf_range(-2.2, 2.2)
+		_s1_natural_t0 = randf() * 12.0
+		_s1_natural_ph1 = randf() * TAU
+		_s1_natural_ph2 = randf() * TAU
+		_s1_natural_ph3 = randf() * TAU
+		_s1_natural_freq_mul = randf_range(0.86, 1.14)
+		_s1_lateral_wander_smoothed = _s1_lateral_path_offset_px
+	else:
+		_s1_lateral_path_offset_px = 0.0
+		_s1_lateral_wander_smoothed = 0.0
+
+
+## No Line2D trail: head-only; hit zones use [code]body[/code] when cache has <2 points.
+func apply_no_path_tail() -> void:
+	## Head-only presentation for parade/small enemies: no trailing tail line.
+	max_body_length = 0.0
+	min_body_length = 0.0
+	_body_length_visual = 0.0
 
 
 func _apply_flying_visual_nudge() -> void:
@@ -400,10 +458,15 @@ func _setup_head_sprite() -> void:
 	if _head_sprite == null:
 		return
 	var tex: Texture2D = null
-	if _enemy_id_cached == "S1":
+	## Optional per-id art: [code]res://assets/enemies/heads/S3_head.png[/code] (see Enemy Sheet v1).
+	var by_id: String = "res://assets/enemies/heads/%s_head.png" % _enemy_id_cached
+	tex = _load_texture_if_exists(by_id)
+	if tex == null and _enemy_id_cached == "S1":
 		tex = _load_texture_if_exists("res://assets/enemies/chrome_rat/chrome_rat_head.png")
 	if tex == null:
 		tex = _load_texture_if_exists("res://assets/enemies/worm_head.png")
+	if tex == null:
+		tex = _make_tier_placeholder_head()
 	if tex == null:
 		tex = _make_head_placeholder()
 	_head_sprite.texture = tex
@@ -442,10 +505,6 @@ func _path_follow_progress() -> float:
 func _physics_process(delta: float) -> void:
 	if _finished or _dying:
 		return
-	var pf: PathFollow2D = get_parent() as PathFollow2D
-	if pf == null:
-		return
-	var prog_before: float = pf.progress
 	var live: float = _cryo_pending_field
 	var inside_now: bool = live < (1.0 - _CRYO_FIELD_INSIDE_EPS)
 	var cryo_spd_mul: float = 1.0
@@ -468,8 +527,36 @@ func _physics_process(delta: float) -> void:
 		cryo_spd_mul = 1.0
 	_cryo_was_inside_field = inside_now
 	_cryo_speed_mul_cached = cryo_spd_mul
+	if is_instance_valid(_parade_mover):
+		var d_step: float = 0.0
+		if _parade_mover.has_method("get_parade_step_distance"):
+			d_step = float(_parade_mover.call("get_parade_step_distance"))
+		_pa.advance_volatile(d_step)
+		var lvl2: Node = _iso_level_node()
+		if lvl2 and lvl2.has_method("path_bridge_path_follow_z_index_at_world"):
+			_parade_mover.z_index = int(
+				lvl2.call("path_bridge_path_follow_z_index_at_world", global_position)
+			)
+		if _path_slow_time > 0.0:
+			_path_slow_time = maxf(0.0, _path_slow_time - delta)
+			if _path_slow_time <= 0.0001:
+				_path_slow_mul = 1.0
+		return
+	var pf: PathFollow2D = get_parent() as PathFollow2D
+	if pf == null:
+		return
+	var prog_before: float = pf.progress
 	var spd: float = _balance_path_speed * _wave_speed_mul_cached * minf(_path_slow_mul, cryo_spd_mul)
+	## Safety floor: bad balance/multiplier data must not freeze path followers at the spawn tile.
+	spd = maxf(24.0, spd)
+	if _enemy_id_cached == "S1":
+		var tw: float = float(Time.get_ticks_msec()) * 0.001
+		var fm: float = _s1_natural_freq_mul
+		var t: float = (tw + _s1_natural_t0) * fm
+		var v_wan: float = 1.0 + 0.038 * sin(t * 1.95 + _s1_natural_ph1) + 0.026 * sin(t * 3.45 + _s1_natural_ph2)
+		spd *= clampf(v_wan, 0.88, 1.12)
 	pf.progress += spd * delta
+	_apply_s1_gang_lateral_offset_on_path(delta)
 	## Only the **under** leg at a self‑crossing gets a lower [code]z_index[/code]; other legs stay default (see [method IsoLevel.path_bridge_path_follow_z_index_at_world]).
 	var lvl: Node = _iso_level_node()
 	if lvl and lvl.has_method("path_bridge_path_follow_z_index_at_world"):
@@ -524,6 +611,8 @@ func _finish_reached() -> void:
 ## World-space velocity along the path (for tower lead / smoothing). Zero when finished or dying.
 ## Distance along the path curve (for “first / last” tower targeting).
 func get_path_progress() -> float:
+	if is_instance_valid(_parade_mover) and _parade_mover.has_method("get_parade_path_progress"):
+		return float(_parade_mover.call("get_parade_path_progress"))
 	var pf: PathFollow2D = get_parent() as PathFollow2D
 	if pf == null:
 		return 0.0
@@ -533,6 +622,8 @@ func get_path_progress() -> float:
 func get_path_velocity_world() -> Vector2:
 	if _finished or _dying:
 		return Vector2.ZERO
+	if is_instance_valid(_parade_mover) and _parade_mover.has_method("parade_get_velocity"):
+		return (_parade_mover.call("parade_get_velocity") as Vector2) * minf(_path_slow_mul, _cryo_speed_mul_cached)
 	var pf: PathFollow2D = get_parent() as PathFollow2D
 	if pf == null:
 		return Vector2.ZERO
@@ -567,6 +658,9 @@ func get_path_velocity_world() -> Vector2:
 func get_predicted_head_world(seconds_ahead: float) -> Vector2:
 	if _finished or _dying:
 		return global_position
+	if is_instance_valid(_parade_mover) and _parade_mover.has_method("parade_get_velocity"):
+		var v: Vector2 = (_parade_mover.call("parade_get_velocity") as Vector2) * minf(_path_slow_mul, _cryo_speed_mul_cached)
+		return global_position + v * maxf(0.0, seconds_ahead)
 	var pf: PathFollow2D = get_parent() as PathFollow2D
 	if pf == null:
 		return global_position
@@ -595,6 +689,18 @@ func get_leak_damage_amount() -> int:
 
 func get_balance_kill_reward() -> int:
 	return _balance_kill_reward if _use_balance_kill_reward else -1
+
+
+## [IsoParadeMover] reads this to scale march speed (cryo + path slow).
+func parade_get_movement_slow_mul() -> float:
+	if _finished or _dying:
+		return 1.0
+	return minf(_path_slow_mul, _cryo_speed_mul_cached)
+
+
+## End of baked route: called by the mover, then the level frees the [IsoParadeMover] like a path [PathFollow2D] unit.
+func parade_notify_route_end() -> void:
+	_finish_reached()
 
 
 ## [param speed_factor] 0.65 ≈ 35% slow. Stacks by taking the slower of current and requested while timers overlap.
@@ -763,8 +869,11 @@ func _spawn_split_children_iso() -> void:
 			n = sc
 	var step: float = PlasmaArchetypeState.OVERCHARGE_SPLIT_PATH_OFFSET
 	var c_len: float = path2d.curve.get_baked_length()
+	var follow_scene: PackedScene = _iso_follow_scene()
+	if follow_scene == null:
+		return
 	for i in n:
-		var pf: PathFollow2D = ISO_FOLLOW_SCENE.instantiate() as PathFollow2D
+		var pf: PathFollow2D = follow_scene.instantiate() as PathFollow2D
 		if pf == null:
 			continue
 		path2d.add_child(pf)
@@ -775,8 +884,8 @@ func _spawn_split_children_iso() -> void:
 		var wed: Dictionary = PlasmaArchetypeState.merge_split_child_wave_editor(_wave_editor_spawn, i, n)
 		if enemy and enemy.has_method("configure_from_balance"):
 			enemy.call("configure_from_balance", _stage_level_cached, "XS", _spawn_wave_index, false, wed)
-		if enemy and "max_body_length" in enemy:
-			enemy.max_body_length = max_body_length * 0.48
+		if enemy and enemy.has_method("apply_no_path_tail"):
+			enemy.call("apply_no_path_tail")
 
 
 func _spawn_titan_minis_iso() -> void:
@@ -785,8 +894,11 @@ func _spawn_titan_minis_iso() -> void:
 		return
 	var my_pf: PathFollow2D = get_parent() as PathFollow2D
 	var prog: float = my_pf.progress if my_pf else 0.0
+	var follow_scene: PackedScene = _iso_follow_scene()
+	if follow_scene == null:
+		return
 	for i in 2:
-		var pf: PathFollow2D = ISO_FOLLOW_SCENE.instantiate() as PathFollow2D
+		var pf: PathFollow2D = follow_scene.instantiate() as PathFollow2D
 		if pf == null:
 			continue
 		path2d.add_child(pf)
@@ -795,8 +907,8 @@ func _spawn_titan_minis_iso() -> void:
 		var enemy: Node = pf.get_node_or_null("Enemy")
 		if enemy and enemy.has_method("configure_from_balance"):
 			enemy.call("configure_from_balance", _stage_level_cached, "XS", _spawn_wave_index, false)
-		if enemy and "max_body_length" in enemy:
-			enemy.max_body_length = max_body_length * 0.35
+		if enemy and enemy.has_method("apply_no_path_tail"):
+			enemy.call("apply_no_path_tail")
 
 
 func _path2d_parent() -> Path2D:
@@ -806,8 +918,25 @@ func _path2d_parent() -> Path2D:
 	return pf.get_parent() as Path2D
 
 
+func _iso_follow_scene() -> PackedScene:
+	if _iso_follow_scene_cache != null:
+		return _iso_follow_scene_cache
+	var loaded: Resource = load(ISO_FOLLOW_SCENE_PATH)
+	_iso_follow_scene_cache = loaded as PackedScene
+	return _iso_follow_scene_cache
+
+
 ## IsoLevel root (parent of [code]YSort[/code]) when spawned on the default scene tree.
 func _iso_level_node() -> Node:
+	if is_instance_valid(_parade_mover):
+		var w: Node = _parade_mover
+		for _i in 8:
+			if w == null:
+				break
+			if w.name == "IsoLevel" and w.has_method("play_run"):
+				return w
+			w = w.get_parent()
+		return null
 	var p2: Path2D = _path2d_parent()
 	if p2 == null:
 		return null
@@ -874,6 +1003,8 @@ func _target_body_length() -> float:
 
 
 func _path_ctx() -> Dictionary:
+	if is_instance_valid(_parade_mover):
+		return {}
 	var pf: PathFollow2D = get_parent() as PathFollow2D
 	if pf == null:
 		return {}
@@ -884,6 +1015,106 @@ func _path_ctx() -> Dictionary:
 	if cv == null:
 		return {}
 	return {"pf": pf, "path": path2d, "curve": cv, "prog": pf.progress}
+
+
+func _clear_path_tail_line_visuals() -> void:
+	if body_line:
+		body_line.clear_points()
+		body_line.visible = false
+	if body_glow:
+		body_glow.clear_points()
+		body_glow.visible = false
+	if body_glow_outer:
+		body_glow_outer.clear_points()
+		body_glow_outer.visible = false
+	if _accent_line:
+		_accent_line.clear_points()
+		_accent_line.visible = false
+	if _rib_line:
+		_rib_line.clear_points()
+		_rib_line.visible = false
+
+
+func _orient_head_from_path_tangent(ctx: Dictionary) -> void:
+	if _head_sprite == null or not _head_sprite.visible:
+		return
+	if is_instance_valid(_parade_mover) and _parade_mover.has_method("get_march_forward_world"):
+		var forward: Vector2 = _parade_mover.call("get_march_forward_world") as Vector2
+		if forward.length_squared() < 0.0001:
+			forward = Vector2(1, 0)
+		var head_rot2: float = forward.angle() + _head_rot_offset
+		if _enemy_id_cached == "S1":
+			var tw2b: float = (float(Time.get_ticks_msec()) * 0.001 + _s1_natural_t0) * _s1_natural_freq_mul
+			head_rot2 += 0.09 * sin(tw2b * 0.62 + _s1_natural_ph3) + 0.045 * sin(tw2b * 1.4 + _s1_natural_ph1)
+		_head_sprite.rotation = head_rot2
+		var scxb: float = absf(_head_sprite.scale.x)
+		if scxb < 0.01:
+			scxb = head_visual_scale
+		var back_mul2: float = scxb / maxf(0.001, head_visual_scale)
+		_head_sprite.position = -forward * (head_sprite_back_offset * back_mul2) + _head_pos_offset
+		return
+	var curve: Curve2D = ctx.get("curve") as Curve2D
+	var path2d: Path2D = ctx.get("path") as Path2D
+	var progress: float = float(ctx.get("prog", 0.0))
+	if curve == null or path2d == null:
+		return
+	var curve_len: float = curve.get_baked_length()
+	var delta: float = 3.0
+	var p0: float = clampf(progress, 0.0, curve_len)
+	var p1: float = clampf(progress - delta, 0.0, curve_len)
+	if absf(p0 - p1) < 0.1:
+		p1 = clampf(progress + delta, 0.0, curve_len)
+	var g0: Vector2 = path2d.to_global(curve.sample_baked(p0))
+	var g1: Vector2 = path2d.to_global(curve.sample_baked(p1))
+	var forward: Vector2 = (g0 - g1).normalized()
+	if forward.length_squared() < 0.0001:
+		forward = Vector2(1, 0)
+	var head_rot: float = forward.angle() + _head_rot_offset
+	if _enemy_id_cached == "S1":
+		var tw2: float = (float(Time.get_ticks_msec()) * 0.001 + _s1_natural_t0) * _s1_natural_freq_mul
+		head_rot += 0.09 * sin(tw2 * 0.62 + _s1_natural_ph3) + 0.045 * sin(tw2 * 1.4 + _s1_natural_ph1)
+	_head_sprite.rotation = head_rot
+	var scx: float = absf(_head_sprite.scale.x)
+	if scx < 0.01:
+		scx = head_visual_scale
+	var back_mul: float = scx / maxf(0.001, head_visual_scale)
+	_head_sprite.position = -forward * (head_sprite_back_offset * back_mul) + _head_pos_offset
+
+
+func _apply_s1_gang_lateral_offset_on_path(delta: float) -> void:
+	if _enemy_id_cached != "S1":
+		return
+	if is_instance_valid(_parade_mover):
+		return
+	var pf: PathFollow2D = get_parent() as PathFollow2D
+	if pf == null:
+		return
+	var ctx: Dictionary = _path_ctx()
+	if ctx.is_empty():
+		return
+	var curve: Curve2D = ctx.get("curve") as Curve2D
+	var path2d: Path2D = ctx.get("path") as Path2D
+	var progress: float = float(ctx.get("prog", 0.0))
+	if curve == null or path2d == null:
+		return
+	var curve_len: float = curve.get_baked_length()
+	var sample_delta: float = 3.0
+	var p0: float = clampf(progress, 0.0, curve_len)
+	var p1: float = clampf(progress - sample_delta, 0.0, curve_len)
+	if absf(p0 - p1) < 0.1:
+		p1 = clampf(progress + sample_delta, 0.0, curve_len)
+	var g0: Vector2 = path2d.to_global(curve.sample_baked(p0))
+	var g1: Vector2 = path2d.to_global(curve.sample_baked(p1))
+	var forward: Vector2 = (g0 - g1).normalized()
+	if forward.length_squared() < 0.0001:
+		forward = Vector2(1, 0)
+	var perp: Vector2 = Vector2(-forward.y, forward.x)
+	var tw3: float = (float(Time.get_ticks_msec()) * 0.001 + _s1_natural_t0) * _s1_natural_freq_mul
+	## In-lane “human” weave: two speeds + a slow meander, biased so packs don’t share one line.
+	var wob: float = sin(tw3 * 1.25 + _s1_natural_ph1) * 1.2 + sin(tw3 * 2.0 + _s1_natural_ph2) * 0.9 + sin(tw3 * 0.55 + _s1_natural_ph3) * 0.5
+	var target_lat: float = clampf(_s1_lateral_path_offset_px + wob, -_S1_GANG_LATERAL_MAX_PX, _S1_GANG_LATERAL_MAX_PX)
+	_s1_lateral_wander_smoothed = lerpf(_s1_lateral_wander_smoothed, target_lat, 1.0 - exp(-5.2 * maxf(delta, 0.0001)))
+	global_position = pf.global_position + perp * _s1_lateral_wander_smoothed
 
 
 func build_damage_hit_info(hit_global: Vector2) -> Dictionary:
@@ -987,12 +1218,28 @@ func _refresh_silhouette_style() -> void:
 
 func _update_body() -> void:
 	var ctx: Dictionary = _path_ctx()
-	if ctx.is_empty():
+	if ctx.is_empty() and not is_instance_valid(_parade_mover):
+		return
+	if ctx.is_empty() and is_instance_valid(_parade_mover):
+		var dlen0: float = _body_length_visual
+		## No path “tail”: [IsoParadeMover] — orient from march tangent; [member _path_ctx] is empty on purpose.
+		if dlen0 <= 0.001 or max_body_length <= 0.001:
+			_body_points_cache.clear()
+			_clear_path_tail_line_visuals()
+			_orient_head_from_path_tangent({})
+			_apply_cryo_frost_visual_to_glow()
+		return
+	var desired_length: float = _body_length_visual
+	## No path “tail”: hide trail lines, orient the lead from path tangent.
+	if desired_length <= 0.001 or max_body_length <= 0.001:
+		_body_points_cache.clear()
+		_clear_path_tail_line_visuals()
+		_orient_head_from_path_tangent(ctx)
+		_apply_cryo_frost_visual_to_glow()
 		return
 	var curve: Curve2D = ctx.curve as Curve2D
 	var path2d: Path2D = ctx.path as Path2D
 	var progress: float = float(ctx.prog)
-	var desired_length: float = _body_length_visual
 	var step: float = maxf(0.85, min_point_spacing)
 	var pts: PackedVector2Array = PackedVector2Array()
 	var curve_len: float = curve.get_baked_length()
@@ -1352,6 +1599,47 @@ func _load_texture_if_exists(path: String) -> Texture2D:
 		return null
 	var tex: Resource = load(path)
 	return tex as Texture2D
+
+
+## Square badge when no PNG: tier color + bright border; top strip if [code]flying[/code]. Replace with [code]res://assets/enemies/heads/{id}_head.png[/code] when ready.
+func _make_tier_placeholder_head() -> Texture2D:
+	if not BalanceTable.is_loaded():
+		return null
+	const SZ: int = 48
+	var img := Image.create(SZ, SZ, false, Image.FORMAT_RGBA8)
+	var eid: String = _enemy_id_cached
+	var tier: String = str(BalanceTable.get_enemy_tier(eid))
+	var fly: bool = BalanceTable.get_enemy_flying(eid)
+	var main := Color(0.18, 0.2, 0.28, 1.0)
+	var ring := Color(0.55, 0.78, 0.95, 1.0)
+	if eid == "XS":
+		main = Color(0.1, 0.1, 0.14, 1.0)
+		ring = Color(0.82, 0.35, 0.45, 1.0)
+	else:
+		match tier:
+			"S":
+				main = Color(0.08, 0.42, 0.5, 1.0)
+				ring = Color(0.35, 0.95, 0.88, 1.0)
+			"M":
+				main = Color(0.15, 0.38, 0.14, 1.0)
+				ring = Color(0.55, 1.0, 0.38, 1.0)
+			"L":
+				main = Color(0.46, 0.2, 0.06, 1.0)
+				ring = Color(1.0, 0.62, 0.18, 1.0)
+			"XL":
+				main = Color(0.38, 0.05, 0.28, 1.0)
+				ring = Color(1.0, 0.22, 0.78, 1.0)
+			_:
+				pass
+	for y in range(SZ):
+		for x in range(SZ):
+			var c: Color = main
+			if x < 3 or y < 3 or x >= SZ - 3 or y >= SZ - 3:
+				c = ring
+			if fly and y < 7:
+				c = c.lerp(Color(1.0, 0.92, 0.35, 1.0), 0.45)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
 
 
 func _make_head_placeholder() -> Texture2D:

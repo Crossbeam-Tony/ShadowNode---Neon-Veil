@@ -352,6 +352,10 @@ static func _paint_texture_into_iso_diamond(img: Image, rect: Rect2i, src: Image
 static func _blit_png_into_iso_cell(img: Image, rect: Rect2i, res_path: String, quarter_turns_cw: int = 0, diamond_bilinear: bool = false) -> void:
 	var src: Image = _load_bake_source_image(res_path)
 	if src == null or src.is_empty():
+		var syn: Image = IsoPathTileSynth.try_make_from_res_path(res_path)
+		if syn != null and not syn.is_empty():
+			src = syn
+	if src == null or src.is_empty():
 		push_error("IsoTilesetBuilder: missing texture at %s" % res_path)
 		for y0 in range(rect.position.y, rect.position.y + rect.size.y):
 			for x0 in range(rect.position.x, rect.position.x + rect.size.x):

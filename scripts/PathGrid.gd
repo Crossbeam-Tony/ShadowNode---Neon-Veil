@@ -671,6 +671,30 @@ func ensure_wave_config() -> void:
 				map_waves.append((item as Dictionary).duplicate(true))
 		_sync_map_wave_spawn_intervals()
 
+
+## Runtime-safe wave recovery used by play/start flow.
+## Order: keep live waves -> restore from [code]map_level_data.waves[/code] -> fallback defaults.
+## Returns [code]true[/code] when waves are available after recovery.
+func ensure_wave_config_for_runtime() -> bool:
+	if not map_waves.is_empty():
+		_sync_map_wave_spawn_intervals()
+		return true
+	if not map_level_data.is_empty():
+		var wl: Variant = LevelData.wave_get(map_level_data, "waves", null)
+		if wl is Array and not (wl as Array).is_empty():
+			map_waves = _sanitize_waves_array(wl as Array)
+			if LevelData.wave_has(map_level_data, "wave_interval_sec"):
+				map_wave_time_between_waves = maxf(0.0, float(LevelData.wave_get(map_level_data, "wave_interval_sec", map_wave_time_between_waves)))
+			_sync_map_wave_spawn_intervals()
+			push_warning("PathGrid.ensure_wave_config_for_runtime: recovered %d wave(s) from level_data.waves." % map_waves.size())
+			return not map_waves.is_empty()
+	ensure_wave_config()
+	if not map_waves.is_empty():
+		push_warning("PathGrid.ensure_wave_config_for_runtime: no saved waves found; using default wave config.")
+		return true
+	push_error("PathGrid.ensure_wave_config_for_runtime: failed to recover or build wave config.")
+	return false
+
 func _decor_entries_for_save() -> Array:
 	var out: Array = []
 	for c in decor_cells.keys():
@@ -701,8 +725,18 @@ func get_map_data() -> Dictionary:
 		},
 		"background_assets": map_background_assets.duplicate(true)
 	}
+	## Mirror [code]map_waves[/code] into [code]level_data[/code] so a cold load still finds waves if [code]wave_config[/code] is empty or stripped ([method load_map_data] falls back to [code]level_data.waves[/code]).
 	if not map_level_data.is_empty():
-		payload["level_data"] = map_level_data.duplicate(true)
+		var ld_out: Dictionary = map_level_data.duplicate(true)
+		ld_out["waves"] = _duplicate_wave_array_for_save(map_waves)
+		ld_out["wave_interval_sec"] = map_wave_time_between_waves
+		payload["level_data"] = ld_out
+	elif not map_waves.is_empty():
+		payload["level_data"] = {
+			"version": LevelData.VERSION,
+			"waves": _duplicate_wave_array_for_save(map_waves),
+			"wave_interval_sec": map_wave_time_between_waves,
+		}
 	return payload
 
 func _duplicate_wave_array_for_save(arr: Array) -> Array:
@@ -739,10 +773,14 @@ func _sanitize_waves_array(arr: Array) -> Array:
 					var eid_ent: String = str(LevelData.wave_get(ed, "enemy_id", "")).strip_edges()
 					if eid_ent.is_empty():
 						continue
+					var bcnt: int = maxi(1, int(LevelData.wave_get(ed, "burst_count", 1)))
+					bcnt = clampi(bcnt, 1, 500)
 					et_out.append({
 						"enemy_id": eid_ent,
 						"editor_speed_mul": maxf(0.05, float(LevelData.wave_get(ed, "editor_speed_mul", 1.0))),
 						"editor_hp_mul": maxf(0.05, float(LevelData.wave_get(ed, "editor_hp_mul", 1.0))),
+						"burst": bool(LevelData.wave_get(ed, "burst", false)),
+						"burst_count": bcnt,
 					})
 		if not et_out.is_empty():
 			d["enemy_entries"] = et_out
@@ -772,6 +810,19 @@ func _sanitize_waves_array(arr: Array) -> Array:
 					d["enemy_types"] = et
 		if LevelData.wave_has(src, "deployment_mode"):
 			d["deployment_mode"] = str(LevelData.wave_get(src, "deployment_mode", "sequential"))
+		## Path vs parade flocks, traits — must round-trip in [method get_map_data] / library saves.
+		if LevelData.wave_has(src, "movement"):
+			d["movement"] = str(LevelData.wave_get(src, "movement", "path")).strip_edges()
+		if LevelData.wave_has(src, "trait_ids"):
+			var traw: Variant = LevelData.wave_get(src, "trait_ids", [])
+			if traw is Array:
+				var tcopy: Array = []
+				for t in traw as Array:
+					var ts: String = str(t).strip_edges().to_lower()
+					if not ts.is_empty():
+						tcopy.append(ts)
+				if not tcopy.is_empty():
+					d["trait_ids"] = tcopy
 		for mk in ["editor_hp_mul", "editor_speed_mul"]:
 			if LevelData.wave_has(src, mk):
 				d[mk] = maxf(0.05, float(LevelData.wave_get(src, mk, 1.0)))
@@ -914,15 +965,21 @@ func load_map_data(data: Dictionary, preserve_wave_config: bool = false) -> void
 	## When true (Play after menu flush), keep live map_waves / gap from the wave UI — do not replace with last-saved file.
 	if not preserve_wave_config:
 		var wc: Variant = data.get("wave_config", null)
+		var loaded: bool = false
 		if wc is Dictionary:
 			map_wave_time_between_waves = float(wc.get("time_between_waves_sec", 12.0))
 			var wl: Variant = wc.get("waves", [])
 			if wl is Array and not (wl as Array).is_empty():
 				map_waves = _sanitize_waves_array(wl as Array)
-			else:
-				map_waves = []
-				ensure_wave_config()
-		else:
+				loaded = true
+		if not loaded and not map_level_data.is_empty():
+			var wl2: Variant = LevelData.wave_get(map_level_data, "waves", null)
+			if wl2 is Array and not (wl2 as Array).is_empty():
+				map_waves = _sanitize_waves_array(wl2 as Array)
+				loaded = true
+				if LevelData.wave_has(map_level_data, "wave_interval_sec"):
+					map_wave_time_between_waves = maxf(0.0, float(LevelData.wave_get(map_level_data, "wave_interval_sec", map_wave_time_between_waves)))
+		if not loaded:
 			map_waves = []
 			ensure_wave_config()
 	_sync_map_wave_spawn_intervals()

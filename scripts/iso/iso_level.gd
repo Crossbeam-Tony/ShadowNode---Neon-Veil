@@ -4,7 +4,7 @@ extends Node2D
 ##
 ## Flow: [method _design_path_cells] defines the walkway; [IsoPathfinder] (AStarGrid2D) keeps a
 ## cell graph on that walkway so blocking path tiles can trigger [method _rebuild_enemy_path_curve].
-## Enemies are [PathFollow2D] instances parented to [member _enemy_path]; towers snap with
+## Enemies are [PathFollow2D] instances on [member _enemy_path] (and on [member _chrome_s1_path] for S1 Chrome Rats—rounded route); towers snap with
 ## [method TileMap.map_to_local] after [method TileMap.local_to_map].
 ## Debug: **F9** cycles path corner calibration (Shift+F9 = right bank); **F10** tower aim readout; **F11** CSV ([code]user://iso_tower_aim_debug.csv[/code]).
 
@@ -54,6 +54,8 @@ signal background_selection_changed(selected_id: String)
 @export_range(1, 4, 1) var tower_pad_min_chebyshev_from_path: int = 1
 ## Extra Chebyshev distance added on top of [member tower_pad_min_chebyshev_from_path].
 @export var tower_pad_ring_gap: int = 0
+## Nudges [PathFollow2D] samples from the cell diamond rim toward the map cell center so worms stay on the conduit art (world px; pair with path tile edge padding).
+@export_range(0.0, 16.0, 0.5) var path_walk_edge_inset_px: float = 4.5
 ## Additive [Line2D] shader on the route — often clips / fights [TileMapLayer] under [YSort]; path tiles already draw the conduit.
 @export var show_energy_path_glow: bool = false
 ## Baked into atlas column 15 ([constant ATLAS_PATH_CROSS]). Default matches directional path pack under [code]PATH/[/code]; override in the inspector if needed.
@@ -76,6 +78,8 @@ const _PENDING_ISO_MAP_BASENAME: String = "pending_iso_map.json"
 
 @export var enemy_follow_scene: PackedScene
 @export var tower_scene: PackedScene
+@export var parade_enemy_scene: PackedScene
+const _PARADE_ENEMY_DEFAULT: PackedScene = preload("res://scenes/iso/ParadeEnemy.tscn")
 
 @onready var _camera: Camera2D = $Camera2D
 @onready var _ysort: Node2D = $YSort
@@ -88,6 +92,8 @@ const _PENDING_ISO_MAP_BASENAME: String = "pending_iso_map.json"
 @onready var _wireframe_decor: IsoMapWireframeDecor = $YSort/WireframeDecor
 @onready var _play_grid_overlay: Node = $YSort/PlayGridOverlay
 @onready var _scraps_overlay: Node2D = $YSort/ScrapsOverlay
+## Optional; [method get_node_or_null] in [method _ready] (scene variants may omit the node).
+var _parade_flock_brain: Node = null
 @onready var _locator_gizmo: Node2D = $YSort/LocatorGizmo
 var _background_assets_root: Node2D
 
@@ -115,6 +121,8 @@ const TOWER_SELECTION_SCENE: PackedScene = preload("res://scenes/TowerSelectionP
 var _path_grid_script_for_temp_gen: GDScript
 
 var _pathfinder: IsoPathfinder = IsoPathfinder.new()
+## S1 (Chrome Rat) only: child [Path2D] under [member _enemy_path] with filleted corners (longer, smoother path than the main curve).
+var _chrome_s1_path: Path2D = null
 ## World-space polyline matching [member _enemy_path] curve control points (tile centers + texture origins).
 var _enemy_path_route_pts: PackedVector2Array = PackedVector2Array()
 ## Per edge [i]→[i+1] along that polyline: 0 = ground / underpass, +1 each time this segment crosses an earlier non‑adjacent segment (later segment reads as the bridge).
@@ -135,6 +143,8 @@ var _wave_index: int = 0
 var _run_active: bool = false
 var _wave_spawning: bool = false
 var _game_cleared: bool = false
+## One-shot so [method refresh_wave_count_from_path_grid] does not spam the console when the PathGrid path is wrong.
+var _warned_path_grid_for_waves_missing: bool = false
 ## When true, waves continue after the authored schedule using the last wave row (scaling via [member _wave_index]).
 var _endless_waves: bool = false
 var _zoom_level: float = 1.0
@@ -176,6 +186,7 @@ func _ready() -> void:
 	set_process_input(true)
 	set_process_unhandled_input(true)
 	RenderingServer.set_default_clear_color(IsoTilesetBuilder.VOID_BG_COLOR)
+	_parade_flock_brain = get_node_or_null("ParadeFlockBrain")
 	if enemy_follow_scene == null:
 		enemy_follow_scene = preload("res://scenes/iso/IsoEnemy.tscn")
 	if tower_scene == null:
@@ -445,7 +456,7 @@ func _ingest_menu_map_dictionary(d: Dictionary) -> bool:
 		enemy_kill_reward = maxi(0, int(d.get("worm_kill_reward")))
 	var ld0: Variant = d.get("level_data", null)
 	if ld0 is Dictionary:
-		var pg0: Node = get_node_or_null("../MapEditRoot/PathGrid")
+		var pg0: Node = _path_grid_for_waves()
 		if pg0:
 			pg0.map_level_data = (ld0 as Dictionary).duplicate(true)
 		var fl0: Node = get_node_or_null("../FinishLineHealth")
@@ -505,9 +516,6 @@ func _sync_path_grid_waves_from_map_dict(d: Dictionary) -> void:
 	var wl: Variant = wcd.get("waves", [])
 	if not (wl is Array) or (wl as Array).is_empty():
 		return
-	var pg: Node = get_node_or_null("../MapEditRoot/PathGrid")
-	if pg == null or not pg.has_method("set_wave_config_from_editor"):
-		return
 	var gap: float = float(wcd.get("time_between_waves_sec", 12.0))
 	var waves_src: Array = wl as Array
 	var built: Array = []
@@ -519,6 +527,9 @@ func _sync_path_grid_waves_from_map_dict(d: Dictionary) -> void:
 		built.append(wcopy)
 		ivals.append(maxf(0.25, float(wcopy.get("spawn_interval_sec", 5.0))))
 	if built.is_empty():
+		return
+	var pg: Node = _path_grid_for_waves()
+	if pg == null or not pg.has_method("set_wave_config_from_editor"):
 		return
 	pg.call("set_wave_config_from_editor", gap, built, ivals)
 
@@ -625,8 +636,7 @@ func sync_decor_to_path_grid(pg: Node) -> void:
 
 
 func _sync_pg_decor_from_iso() -> void:
-	var pg: Node = get_node_or_null("../MapEditRoot/PathGrid")
-	sync_decor_to_path_grid(pg)
+	sync_decor_to_path_grid(_path_grid_for_waves())
 
 
 func _refresh_wireframe_after_decor_change() -> void:
@@ -639,7 +649,7 @@ func _paint_decor_at_world(world: Vector2) -> void:
 		return
 	if _path_lookup.has(cell):
 		return
-	var pg: Node = get_node_or_null("../MapEditRoot/PathGrid")
+	var pg: Node = _path_grid_for_waves()
 	var stem: String = ""
 	if pg != null and "decor_paint_id" in pg:
 		stem = str(pg.decor_paint_id)
@@ -1082,9 +1092,7 @@ func _clear_combat_state_and_entities() -> void:
 	_clear_selected_tower()
 	for c in _towers_root.get_children():
 		c.queue_free()
-	for c in _enemy_path.get_children():
-		if c is PathFollow2D:
-			c.queue_free()
+	_queue_free_enemy_path_followers()
 	for c in _projectiles_root.get_children():
 		c.queue_free()
 	_tower_by_cell.clear()
@@ -1353,7 +1361,7 @@ func _dev_path_cells_single_cw_corner_l(variant: int) -> Array[Vector2i]:
 
 
 func _dev_sync_path_grid_to_current_path() -> void:
-	var pg: Node = get_node_or_null("../MapEditRoot/PathGrid")
+	var pg: Node = _path_grid_for_waves()
 	if pg == null or not pg.has_method("load_map_data"):
 		return
 	var pairs: Array = []
@@ -1648,10 +1656,17 @@ func _path_debug_maybe_log_atlas_picks() -> void:
 ## Logical cell center in TileMap local space, plus [member TileData.texture_origin] so the path
 ## matches where the diamond art is drawn ([method TileMap.map_to_local] ignores texture origin).
 func _enemy_path_point_for_cell(cell: Vector2i) -> Vector2:
-	var p: Vector2 = _tile_map.map_to_local(cell)
+	var cell_center: Vector2 = _tile_map.map_to_local(cell)
+	var p: Vector2 = cell_center
 	var td: TileData = _ground_layer.get_cell_tile_data(cell)
 	if td:
 		p += Vector2(td.texture_origin)
+	if path_walk_edge_inset_px > 0.001:
+		## Inset along (cell center → art pivot) to keep units off the diamond edge / “on the street”.
+		var toward: Vector2 = cell_center - p
+		var d: float = toward.length()
+		if d > 0.5:
+			p += toward.normalized() * minf(path_walk_edge_inset_px, d * 0.92)
 	return p
 
 
@@ -1801,6 +1816,73 @@ func _curve2d_straight_through(points: PackedVector2Array) -> Curve2D:
 	return cv
 
 
+## Chaikin-style subdivision (same idea as [code]PathGrid._smooth_polyline[/code]) so sharp grid corners become smooth arcs; Chrome Rats use this.
+func _smooth_polyline_chrome_s1(src: PackedVector2Array, strength: float, passes: int) -> PackedVector2Array:
+	if src.size() < 3:
+		return src
+	var s: float = clampf(strength, 0.0, 0.49)
+	var out: PackedVector2Array = src
+	for _i in range(maxi(0, passes)):
+		if out.size() < 3:
+			break
+		var next: PackedVector2Array = PackedVector2Array()
+		next.append(out[0])
+		for j in range(out.size() - 1):
+			var a: Vector2 = out[j]
+			var b: Vector2 = out[j + 1]
+			var q: Vector2 = a.lerp(b, s)
+			var r: Vector2 = a.lerp(b, 1.0 - s)
+			next.append(q)
+			next.append(r)
+		next.append(out[out.size() - 1])
+		out = next
+	return out
+
+
+const _CHROME_S1_CORNER_SMOOTH: float = 0.42
+const _CHROME_S1_SMOOTH_PASSES: int = 5
+
+
+func _sync_chrome_s1_path_curve() -> void:
+	if not is_instance_valid(_chrome_s1_path):
+		return
+	if _enemy_path_route_pts.size() < 2:
+		_chrome_s1_path.curve = Curve2D.new()
+		return
+	var smooth: PackedVector2Array = _smooth_polyline_chrome_s1(
+		_enemy_path_route_pts, _CHROME_S1_CORNER_SMOOTH, _CHROME_S1_SMOOTH_PASSES
+	)
+	var cv: Curve2D = _curve2d_straight_through(smooth)
+	cv.bake_interval = 3.0
+	_chrome_s1_path.curve = cv
+
+
+func _ensure_chrome_s1_path_node() -> Path2D:
+	if is_instance_valid(_chrome_s1_path):
+		_sync_chrome_s1_path_curve()
+		return _chrome_s1_path
+	var p := Path2D.new()
+	p.name = "ChromeRatPath"
+	p.position = Vector2.ZERO
+	_enemy_path.add_child(p)
+	_chrome_s1_path = p
+	_sync_chrome_s1_path_curve()
+	return p
+
+
+func _queue_free_enemy_path_followers() -> void:
+	for c in get_tree().get_nodes_in_group("parade_movers"):
+		if is_instance_valid(c):
+			c.queue_free()
+	for c in _enemy_path.get_children():
+		if c is PathFollow2D:
+			c.queue_free()
+		elif c is Path2D and c == _chrome_s1_path:
+			for c2 in c.get_children():
+				if c2 is PathFollow2D:
+					c2.queue_free()
+
+
 ## True when [member _path_cells] is one cardinal step per tile from [member _start_cell] to [member _end_cell].
 func _path_cells_is_valid_walk_sequence() -> bool:
 	var n: int = _path_cells.size()
@@ -1831,11 +1913,19 @@ func _enemy_route_cells() -> Array[Vector2i]:
 
 func _rebuild_enemy_path_curve() -> bool:
 	var cells: Array[Vector2i] = _enemy_route_cells()
-	if cells.is_empty():
+	## Runtime safety: if pathfinder route is unexpectedly empty, use authored walkway order directly
+	## so spawns still have a valid curve instead of silently failing.
+	if cells.is_empty() and _path_cells.size() >= 2 and _path_cells_is_valid_walk_sequence():
+		for c in _path_cells:
+			cells.append(c)
+		push_warning("IsoLevel._rebuild_enemy_path_curve: route fallback to authored _path_cells (%d)." % cells.size())
+	if cells.size() < 2:
 		_enemy_path_route_pts = PackedVector2Array()
 		_path_edge_deck.clear()
 		_path_edge_is_under.clear()
+		_enemy_path.curve = Curve2D.new()
 		_sync_energy_path_line()
+		_sync_chrome_s1_path_curve()
 		return false
 	var pts := PackedVector2Array()
 	for i in range(cells.size()):
@@ -1846,6 +1936,7 @@ func _rebuild_enemy_path_curve() -> bool:
 	cv.bake_interval = 3.0
 	_enemy_path.curve = cv
 	_sync_energy_path_line()
+	_sync_chrome_s1_path_curve()
 	return true
 
 
@@ -2076,9 +2167,19 @@ func play_run() -> void:
 	_game_cleared = false
 	_run_active = true
 	_wave_index = 0
-	refresh_wave_count_from_path_grid()
+	## Always clear any stale followers/movers before a new run; hidden leftovers inflated UNIT counts.
+	_queue_free_enemy_path_followers()
+	if not _ensure_runtime_wave_state("play_run"):
+		_run_active = false
+		run_state_changed.emit(false)
+		push_error("IsoLevel.play_run: aborting because no runtime wave config is available.")
+		return
+	total_waves = maxi(1, total_waves)
 	run_state_changed.emit(true)
 	_apply_starting_economy()
+	## [method reset_level] and PathGrid/iso drift can leave [member _enemy_path] with no [Curve2D]; spawners still run but nothing visible moves.
+	if not _rebuild_enemy_path_curve():
+		push_error("IsoLevel.play_run: enemy path has no valid curve. PathGrid and the isometric map are out of sync — in Map tool use the control that applies the dimetric path to the battlefield, or re-open this map from the library list.")
 
 
 func reset_level() -> void:
@@ -2090,9 +2191,7 @@ func reset_level() -> void:
 	_clear_selected_tower()
 	for c in _towers_root.get_children():
 		c.queue_free()
-	for c in _enemy_path.get_children():
-		if c is PathFollow2D:
-			c.queue_free()
+	_queue_free_enemy_path_followers()
 	for c in _projectiles_root.get_children():
 		c.queue_free()
 	_tower_by_cell.clear()
@@ -2104,6 +2203,8 @@ func reset_level() -> void:
 	if reset_pan_on_level_reset:
 		_recenter_camera_position_only()
 	run_state_changed.emit(false)
+	## Must run before [member starting_cash] is applied to [PlayerEconomy] — otherwise money stays one refresh behind the live [PathGrid].
+	refresh_wave_count_from_path_grid()
 	var econ: Node = get_node_or_null("../PlayerEconomy")
 	if econ:
 		econ.money = starting_cash
@@ -2122,7 +2223,20 @@ func is_endless_mode() -> bool:
 	return _endless_waves
 
 
+## Same live node as [member StartMenu.path_grid_path] on Main ([code]MapEditRoot/PathGrid[/code] under the scene root). Export lets alternate scene layouts override.
+@export var path_grid_for_waves: NodePath = ^"../MapEditRoot/PathGrid"
+
+
 func _path_grid_for_waves() -> Node:
+	if not path_grid_for_waves.is_empty():
+		var n0: Node = get_node_or_null(path_grid_for_waves)
+		if n0 != null and is_instance_valid(n0):
+			return n0
+	var par: Node = get_parent()
+	if par != null:
+		var n1: Node = par.get_node_or_null("MapEditRoot/PathGrid")
+		if n1 != null and is_instance_valid(n1):
+			return n1
 	return get_node_or_null("../MapEditRoot/PathGrid")
 
 
@@ -2130,7 +2244,11 @@ func _path_grid_for_waves() -> Node:
 func refresh_wave_count_from_path_grid() -> void:
 	var pg: Node = _path_grid_for_waves()
 	if pg == null:
+		if not _warned_path_grid_for_waves_missing:
+			_warned_path_grid_for_waves_missing = true
+			push_warning("IsoLevel.refresh_wave_count_from_path_grid: PathGrid not found (export path_grid_for_waves = %s)." % str(path_grid_for_waves))
 		return
+	_warned_path_grid_for_waves_missing = false
 	## PathGrid is the live source for map starting cash; Apply in the drawer does not reload this node, so stale [member starting_cash] used to ignore editor changes until a full map reload.
 	var cash_v: Variant = pg.get("map_starting_cash")
 	if cash_v != null:
@@ -2141,6 +2259,40 @@ func refresh_wave_count_from_path_grid() -> void:
 		total_waves = 1
 		return
 	total_waves = maxi(1, (mw as Array).size())
+
+
+func _ensure_runtime_wave_state(context: String) -> bool:
+	var pg: Node = _path_grid_for_waves()
+	if pg == null:
+		push_error("IsoLevel.%s: PathGrid missing; cannot resolve wave config." % context)
+		return false
+	if pg.has_method("ensure_wave_config_for_runtime"):
+		pg.call("ensure_wave_config_for_runtime")
+	elif pg.has_method("ensure_wave_config"):
+		pg.call("ensure_wave_config")
+	var mw: Variant = pg.get("map_waves")
+	if not (mw is Array) or (mw as Array).is_empty():
+		push_error("IsoLevel.%s: map_waves still empty after recovery." % context)
+		return false
+	refresh_wave_count_from_path_grid()
+	return true
+
+
+func _repair_runtime_path_sync(context: String) -> bool:
+	var pg: Node = _path_grid_for_waves()
+	if pg == null or not pg.has_method("get_map_data"):
+		push_error("IsoLevel.%s: cannot repair path sync (PathGrid missing)." % context)
+		return false
+	var snap: Dictionary = pg.call("get_map_data")
+	var pcv: Variant = snap.get("path_cells", [])
+	var path_n: int = 0 if pcv == null else Array(pcv).size()
+	if path_n < 2:
+		push_error("IsoLevel.%s: cannot repair path sync (snapshot path_cells=%d)." % [context, path_n])
+		return false
+	if not rebuild_from_menu_map_dictionary(snap):
+		push_error("IsoLevel.%s: rebuild_from_menu_map_dictionary rejected live PathGrid snapshot." % context)
+		return false
+	return _rebuild_enemy_path_curve()
 
 
 func _wave_dict_for_current() -> Dictionary:
@@ -2161,8 +2313,17 @@ func _wave_dict_for_current() -> Dictionary:
 
 func start_wave() -> void:
 	if not _run_active or _wave_spawning or _game_cleared:
+		if not _run_active:
+			push_warning("IsoLevel.start_wave: ignored because run is not active (press Play first).")
 		return
+	## Re-sync; play without opening the map dock can leave 0 total if nothing pushed waves into the grid.
+	if not _ensure_runtime_wave_state("start_wave"):
+		return
+	total_waves = maxi(1, total_waves)
 	if not _endless_waves and _wave_index >= total_waves:
+		return
+	if not _rebuild_enemy_path_curve():
+		push_error("IsoLevel.start_wave: no walkable path curve; wave not started. Apply the map from the PathGrid to IsoLevel, or re-load the map after fixing the library entry.")
 		return
 	_wave_index += 1
 	if _endless_waves and _wave_index > total_waves:
@@ -2171,22 +2332,61 @@ func start_wave() -> void:
 		wave_progress.emit(_wave_index, total_waves)
 	_wave_spawning = true
 	var we: Dictionary = _wave_dict_for_current()
+	if we.is_empty():
+		push_warning("IsoLevel.start_wave: wave %d has no wave dict in PathGrid.map_waves; using scene fallback count/spacing." % _wave_index)
 	var trait_ids: Array[String] = LevelData.wave_traits_from_wave(we)
 	wave_traits_announced.emit(_wave_index, trait_ids)
 	var cnt: int = enemies_per_wave
 	var gap: float = spawn_spacing_sec
+	var entry_list: Array = LevelData.enemy_entries_from_wave(we)
 	if not we.is_empty():
-		cnt = maxi(1, int(LevelData.wave_get(we, "count", enemies_per_wave)))
 		gap = maxf(0.05, float(LevelData.wave_get(we, "spawn_interval_sec", spawn_spacing_sec)))
-	for i in cnt:
-		var eid_res: String = LevelData.resolve_enemy_id_for_spawn(we, i + 1, cnt)
-		var we_eff: Dictionary = we.duplicate(true)
-		we_eff["enemy_id"] = eid_res
-		we_eff["trait_ids"] = trait_ids.duplicate()
-		var spawn_opts: Dictionary = LevelData.wave_editor_opts_for_spawn(we, i + 1, cnt)
-		for ok in spawn_opts.keys():
-			we_eff[str(ok)] = spawn_opts[ok]
-		_spawn_one_enemy_from_wave(we_eff)
+		if not entry_list.is_empty():
+			cnt = entry_list.size()
+		else:
+			cnt = maxi(1, int(LevelData.wave_get(we, "count", enemies_per_wave)))
+	for i in range(cnt):
+		if not entry_list.is_empty() and i < entry_list.size() and (entry_list[i] is Dictionary):
+			var ed: Dictionary = entry_list[i] as Dictionary
+			var eid_res2: String = str(ed.get("enemy_id", LevelData.DEFAULT_ENEMY_ID))
+			var use_b: bool = bool(ed.get("burst", false))
+			var bn: int = maxi(1, int(ed.get("burst_count", 1)))
+			bn = clampi(bn, 1, 500)
+			if use_b and bn > 0:
+				## Burst waves feel more like a crowd when a few units spawn at once.
+				## Optional wave key: burst_batch (default 3, clamped 2..8).
+				var bb: int = clampi(int(LevelData.wave_get(we, "burst_batch", 3)), 2, 8)
+				var rem: int = bn
+				while rem > 0:
+					var grp: int = mini(bb, rem)
+					var spawn_b: Dictionary = LevelData.wave_editor_opts_for_spawn(we, i + 1, cnt)
+					for _j in range(grp):
+						var we_b: Dictionary = we.duplicate(true)
+						we_b["enemy_id"] = eid_res2
+						we_b["trait_ids"] = trait_ids.duplicate()
+						for ok in spawn_b.keys():
+							we_b[str(ok)] = spawn_b[ok]
+						_spawn_one_enemy_from_wave(we_b)
+					rem -= grp
+					if rem > 0:
+						await get_tree().create_timer(randf_range(0.18, 0.42), true).timeout
+			else:
+				var we_eff2: Dictionary = we.duplicate(true)
+				we_eff2["enemy_id"] = eid_res2
+				we_eff2["trait_ids"] = trait_ids.duplicate()
+				var spawn_e2: Dictionary = LevelData.wave_editor_opts_for_spawn(we, i + 1, cnt)
+				for ok2 in spawn_e2.keys():
+					we_eff2[str(ok2)] = spawn_e2[ok2]
+				_spawn_one_enemy_from_wave(we_eff2)
+		else:
+			var eid_res: String = LevelData.resolve_enemy_id_for_spawn(we, i + 1, cnt)
+			var we_eff: Dictionary = we.duplicate(true)
+			we_eff["enemy_id"] = eid_res
+			we_eff["trait_ids"] = trait_ids.duplicate()
+			var spawn_opts: Dictionary = LevelData.wave_editor_opts_for_spawn(we, i + 1, cnt)
+			for ok in spawn_opts.keys():
+				we_eff[str(ok)] = spawn_opts[ok]
+			_spawn_one_enemy_from_wave(we_eff)
 		if i < cnt - 1:
 			## process_always so spacing advances even if something toggles pause mid-wave.
 			await get_tree().create_timer(gap, true).timeout
@@ -2208,6 +2408,28 @@ func _count_active_enemies() -> int:
 	var n: int = 0
 	for node in _enemy_path.get_children():
 		if node is PathFollow2D:
+			var en: Node = (node as Node).get_node_or_null("Enemy")
+			if en == null:
+				continue
+			if en is CanvasItem and not (en as CanvasItem).visible:
+				continue
+			n += 1
+		elif node is Path2D and node == _chrome_s1_path:
+			for c2 in node.get_children():
+				if c2 is PathFollow2D:
+					var en2: Node = (c2 as Node).get_node_or_null("Enemy")
+					if en2 == null:
+						continue
+					if en2 is CanvasItem and not (en2 as CanvasItem).visible:
+						continue
+					n += 1
+	for pm in get_tree().get_nodes_in_group("parade_movers"):
+		if is_instance_valid(pm):
+			var en3: Node = (pm as Node).get_node_or_null("Enemy")
+			if en3 == null:
+				continue
+			if en3 is CanvasItem and not (en3 as CanvasItem).visible:
+				continue
 			n += 1
 	return n
 
@@ -2216,35 +2438,57 @@ func _spawn_one_enemy() -> void:
 	_spawn_one_enemy_from_wave({})
 
 
-func _spawn_one_enemy_from_wave(we: Dictionary) -> void:
-	var inst: Node = enemy_follow_scene.instantiate()
-	_enemy_path.add_child(inst)
-	if inst is PathFollow2D:
-		var pf: PathFollow2D = inst as PathFollow2D
-		pf.progress = 0.0
-		pf.rotates = false
-	var enemy: Node = inst.get_node_or_null("Enemy")
+func _spawn_one_parade_enemy_from_wave(we: Dictionary) -> void:
+	var path_curve: Curve2D = _enemy_path.curve if _enemy_path != null else null
+	if path_curve == null or path_curve.point_count < 2:
+		_rebuild_enemy_path_curve()
+		path_curve = _enemy_path.curve if _enemy_path != null else null
+		if path_curve == null or path_curve.point_count < 2:
+			push_error("IsoLevel._spawn_one_parade_enemy_from_wave: no valid parade path curve available.")
+			return
+	var eid: String = str(LevelData.wave_get(we, "enemy_id", LevelData.DEFAULT_ENEMY_ID))
+	var pscn: PackedScene = parade_enemy_scene if parade_enemy_scene != null else _PARADE_ENEMY_DEFAULT
+	var inst: Node = pscn.instantiate()
+	if inst == null or not (inst is Node2D):
+		push_error("IsoLevel: parade_enemy_scene did not produce a Node2D root; check res://scenes/iso/ParadeEnemy.tscn")
+		return
+	var root: Node2D = inst as Node2D
+	_ysort.add_child(root)
+	root.z_as_relative = false
+	root.z_index = 24
+	var brain: Node = _parade_flock_brain
+	if brain == null or not is_instance_valid(brain):
+		brain = get_node_or_null("ParadeFlockBrain")
+	var scatter: Vector2 = Vector2(randf_range(-2.0, 2.0), randf_range(-2.0, 2.0))
+	if root.has_method("setup_parade_mover"):
+		root.call("setup_parade_mover", _enemy_path, brain, self, scatter)
+	if root.has_method("apply_initial_scatter"):
+		root.call("apply_initial_scatter")
+	var enemy: Node = root.get_node_or_null("Enemy")
 	if enemy:
-		var eid: String = str(LevelData.wave_get(we, "enemy_id", LevelData.DEFAULT_ENEMY_ID))
-		var stage_L: int = _wave_index
+		var stage_L2: int = _wave_index
 		if LevelData.wave_has(we, "balance_level") and int(LevelData.wave_get(we, "balance_level", 0)) > 0:
-			stage_L = clampi(int(LevelData.wave_get(we, "balance_level", 0)), 1, 100)
-		var w_super: bool = false
-		for wk in we.keys():
-			var wks: String = str(wk)
-			if wks == "supersedes_wave_hp_scale" or wks == "supersedes_wave_hp":
-				w_super = bool(we[wk])
+			stage_L2 = clampi(int(LevelData.wave_get(we, "balance_level", 0)), 1, 100)
+		var w_super2: bool = false
+		for wk2 in we.keys():
+			var wks2: String = str(wk2)
+			if wks2 == "supersedes_wave_hp_scale" or wks2 == "supersedes_wave_hp":
+				w_super2 = bool(we[wk2])
 				break
-		var w0: int = maxi(0, _wave_index - 1)
-		var opts: Dictionary = LevelData.wave_editor_opts_from_wave(we)
+		var w0b: int = maxi(0, _wave_index - 1)
+		var opts2: Dictionary = LevelData.wave_editor_opts_from_wave(we)
 		if enemy.has_method("configure_from_balance"):
-			enemy.call("configure_from_balance", stage_L, eid, w0, w_super, opts)
+			enemy.call("configure_from_balance", stage_L2, eid, w0b, w_super2, opts2)
 		elif enemy.has_method("configure_for_wave"):
 			enemy.call("configure_for_wave", _wave_index)
 		if enemy.has_signal("reached_end"):
 			enemy.reached_end.connect(_on_enemy_reached_end.bind(enemy))
 		if enemy.has_signal("died"):
 			enemy.died.connect(_on_enemy_died.bind(enemy))
+
+
+func _spawn_one_enemy_from_wave(we: Dictionary) -> void:
+	_spawn_one_parade_enemy_from_wave(we)
 
 
 func _on_enemy_reached_end(enemy: Node) -> void:

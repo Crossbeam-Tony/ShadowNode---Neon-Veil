@@ -98,6 +98,19 @@ func get_enemy_flying(enemy_id: String) -> bool:
 	return bool(row.get("flying", false))
 
 
+## Enemy Sheet v1 tier: "S" | "M" | "L" | "XL" (or from row; "XS" id uses [member get_enemy_tier] for display as fragment).
+func get_enemy_tier(enemy_id: String) -> String:
+	return str(get_enemy_row(enemy_id).get("tier", "S"))
+
+
+func get_enemy_display_name(enemy_id: String) -> String:
+	var row: Dictionary = get_enemy_row(enemy_id)
+	var n: String = str(row.get("name", "")).strip_edges()
+	if n.is_empty():
+		return enemy_id
+	return n
+
+
 ## For [overcharge_splitter]: how many add spawns on death (L4 van = 2; legacy default 3 if omitted).
 func get_split_arm_count(enemy_id: String) -> int:
 	var row: Dictionary = get_enemy_row(enemy_id)

@@ -116,7 +116,12 @@ func _pick_fall_speed_world(lo_px: float, hi_px: float) -> float:
 	var zy: float = maxf(0.0001, cam.zoom.y) if cam != null else 1.0
 	var lo: float = minf(lo_px, hi_px)
 	var hi: float = maxf(lo_px, hi_px)
-	return randf_range(lo, hi) / zy
+	## Keep rain speeds in a tight, fast band; large spread looked like mixed rain/snow.
+	var mid: float = (lo + hi) * 0.5
+	var spread: float = maxf(22.0, (hi - lo) * 0.22)
+	var pick: float = randf_range(mid - spread, mid + spread)
+	pick = clampf(pick, maxf(lo, 260.0), maxf(hi, 360.0))
+	return pick / zy
 
 
 func _pick_vx_world(bias_px: float, jitter_px: float) -> float:
